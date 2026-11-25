@@ -343,7 +343,7 @@ client.on("messageCreate", async message => {
     const warnings = [
       "BRO 😭 chill, let me breathe.",
       "ARE YOU OKAY?? STOP SPAMMING ME 💀",
-      "Alr bro YOUR GAY LICKSRCOOL"
+      "Alr bro im gay then"
     ];
 
     return message.reply(
