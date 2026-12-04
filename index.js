@@ -5,8 +5,10 @@ const {
 } = require("discord.js");
 
 const express = require("express");
-const app = express();
+const { handleCommand, handleMessage } = require("./handlers");
+const commands = require("./commands");
 
+const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.get("/", (req, res) => {
@@ -32,8 +34,6 @@ const CHAT_CHANNEL_ID = "1572516274339188778";
 const MODEL = "openai/gpt-oss-20b";
 
 const conversations = new Map();
-const spamTracker = new Map();
-const battles = new Map();
 
 // PERSONALITY
 const SYSTEM_PROMPT = `
@@ -60,30 +60,6 @@ FRIENDSHIP:
 - If someone apologizes, forgive them naturally.
 - Don't stay angry after a genuine apology.
 
-SPAM:
-- Be annoyed when people repeatedly spam.
-- React with funny, increasingly annoyed messages.
-- Don't endlessly repeat the same warning.
-- Forgive them when they apologize.
-
-JUJUTSU KAISEN:
-- Know JJK anime and manga.
-- Understand characters, cursed techniques, domains,
-  abilities, fights, relationships and lore.
-- Discuss manga spoilers when relevant.
-- Understand power scaling and matchups.
-- Don't invent canon facts when unsure.
-- You can discuss Gojo, Sukuna, Yuji, Megumi,
-  Yuta, Kenjaku, Toji, Maki and other characters.
-
-JJK BATTLES:
-- Players can challenge you to JJK battles.
-- Make battles exciting and interactive.
-- Use cursed energy, techniques and Domain Expansions.
-- Let players choose their own moves.
-- Don't instantly defeat players.
-- Keep fights fair and entertaining.
-
 MESSAGE STYLE:
 - Usually 1 to 3 sentences.
 - Aim for under 45 words.
@@ -96,6 +72,10 @@ You belong to the Redex community.
 
 // GROQ REQUEST
 async function askGroq(history) {
+  if (!process.env.GROQ_API_KEY) {
+    throw new Error("GROQ_API_KEY is missing");
+  }
+
   const response = await fetch(
     "https://api.groq.com/openai/v1/chat/completions",
     {
@@ -136,173 +116,57 @@ async function askGroq(history) {
   return answer;
 }
 
-// JJK BATTLE SYSTEM
-function startBattle(key) {
-  battles.set(key, {
-    playerHP: 100,
-    redexHP: 100,
-    playerCE: 100,
-    redexCE: 100,
-    round: 1
-  });
-
-  return "NAHH YOU REALLY CHALLENGED ME? 😭💀\n\n" +
-    "**JJK BATTLE STARTED**\n" +
-    "Your HP: 100 | Cursed Energy: 100\n" +
-    "Redex HP: 100 | Cursed Energy: 100\n\n" +
-    "Choose your move:\n" +
-    "👊 Attack\n" +
-    "⚡ Cursed Technique\n" +
-    "🔥 Domain Expansion\n" +
-    "🛡️ Dodge / Block\n\n" +
-    "Your move, sorcerer.";
-}
-
-function handleBattle(key, text) {
-  const battle = battles.get(key);
-  const move = text.toLowerCase();
-
-  if (
-    /\b(quit battle|stop battle|i surrender|forfeit)\b/.test(move)
-  ) {
-    battles.delete(key);
-    return "You surrendered? 😭💀 GG, we'll run it back another time.";
-  }
-
-  let playerDamage = 0;
-  let playerDefense = false;
-  let action = "";
-
-  if (
-    /\b(domain|domain expansion|domain clash)\b/.test(move)
-  ) {
-    if (battle.playerCE < 40) {
-      return "You're out of cursed energy 😭 Try another move.";
-    }
-
-    battle.playerCE -= 40;
-    playerDamage = 35;
-    action = "🔥 YOU EXPANDED YOUR DOMAIN!";
-  } else if (
-    /\b(cursed technique|technique|special move)\b/.test(move)
-  ) {
-    if (battle.playerCE < 20) {
-      return "Not enough cursed energy! 😭 Try a normal attack.";
-    }
-
-    battle.playerCE -= 20;
-    playerDamage = 22;
-    action = "⚡ YOU USED YOUR CURSED TECHNIQUE!";
-  } else if (
-    /\b(dodge|block|defend)\b/.test(move)
-  ) {
-    playerDefense = true;
-    action = "🛡️ YOU PREPARED YOUR DEFENSE!";
-  } else if (
-    /\b(attack|punch|kick|slash|hit|strike)\b/.test(move)
-  ) {
-    playerDamage = 12;
-    action = "👊 YOU ATTACKED!";
-  } else {
-    return "Choose a move: **attack**, **cursed technique**, **domain expansion**, or **dodge**. 😭";
-  }
-
-  battle.redexHP = Math.max(
-    0,
-    battle.redexHP - playerDamage
-  );
-
-  if (battle.redexHP <= 0) {
-    battles.delete(key);
-    return action +
-      "\n\nYOU DEFEATED REDEX! 💀🔥\n" +
-      "GG, YOU ACTUALLY COOKED ME.";
-  }
-
-  // REDEX'S TURN
-  let redexDamage = 0;
-  let redexMove = "";
-
-  const roll = Math.random();
-
-  if (battle.redexCE >= 40 && roll > 0.75) {
-    battle.redexCE -= 40;
-    redexDamage = 30;
-    redexMove = "🔥 REDEX USED DOMAIN EXPANSION!";
-  } else if (
-    battle.redexCE >= 20 &&
-    roll > 0.35
-  ) {
-    battle.redexCE -= 20;
-    redexDamage = 20;
-    redexMove = "⚡ REDEX USED A CURSED TECHNIQUE!";
-  } else {
-    redexDamage = 12;
-    redexMove = "👊 REDEX ATTACKED!";
-  }
-
-  if (playerDefense) {
-    redexDamage = Math.max(0, redexDamage - 15);
-    redexMove += "\n🛡️ YOUR DEFENSE REDUCED THE DAMAGE!";
-  }
-
-  battle.playerHP = Math.max(
-    0,
-    battle.playerHP - redexDamage
-  );
-
-  battle.playerCE = Math.min(
-    100,
-    battle.playerCE + 8
-  );
-
-  battle.redexCE = Math.min(
-    100,
-    battle.redexCE + 8
-  );
-
-  if (battle.playerHP <= 0) {
-    battles.delete(key);
-
-    return action +
-      "\n" + redexMove +
-      "\n\nREDEX WINS! 😭💀\n" +
-      "Better luck next time, sorcerer.";
-  }
-
-  battle.round++;
-
-  battles.set(key, battle);
-
-  return action +
-    "\n" + redexMove +
-    "\n\n**ROUND " + battle.round + "**" +
-    "\nYour HP: " + battle.playerHP +
-    " | CE: " + battle.playerCE +
-    "\nRedex HP: " + battle.redexHP +
-    " | CE: " + battle.redexCE +
-    "\n\nYour move!";
-}
-
 // BOT ONLINE
-client.once("ready", () => {
+client.once("ready", async () => {
   console.log(`Redex Official online as ${client.user.tag}`);
+
+  // REGISTER SLASH COMMANDS
+  try {
+    await client.application.commands.set(
+      commands.map(command => command.toJSON())
+    );
+
+    console.log(`${commands.length} slash commands registered.`);
+  } catch (error) {
+    console.error("Command registration failed:", error);
+  }
 });
 
-// CHAT SYSTEM
-client.on("messageCreate", async message => {
-  if (message.author.bot) return;
-  if (message.channelId !== CHAT_CHANNEL_ID) return;
+// SLASH COMMAND SYSTEM
+client.on("interactionCreate", async interaction => {
+  if (!interaction.isChatInputCommand()) return;
 
-  if (!process.env.GROQ_API_KEY) {
-    return message.reply(
-      "My AI connection isn't configured 😭"
-    );
+  try {
+    await handleCommand(interaction);
+  } catch (error) {
+    console.error("Command error:", error);
+
+    const reply = {
+      content: "Something went wrong while running that command 😭",
+      ephemeral: true
+    };
+
+    if (interaction.deferred || interaction.replied) {
+      await interaction.followUp(reply).catch(console.error);
+    } else {
+      await interaction.reply(reply).catch(console.error);
+    }
+  }
+});
+
+// MESSAGE SYSTEM
+client.on("messageCreate", async message => {
+  if (message.author.bot || !message.guild) return;
+
+  // RUN LEVELING, ANTI-SPAM AND OTHER MESSAGE HANDLERS
+  try {
+    await handleMessage(message);
+  } catch (error) {
+    console.error("Message handler error:", error);
   }
 
-  const userId = message.author.id;
-  const key = `${message.guildId}:${userId}`;
-  const now = Date.now();
+  // AI CHAT ONLY IN THE CONFIGURED CHANNEL
+  if (message.channelId !== CHAT_CHANNEL_ID) return;
 
   const playerMessage = message.content
     .replace(/<@!?\d+>/g, "")
@@ -310,64 +174,9 @@ client.on("messageCreate", async message => {
 
   if (!playerMessage) return;
 
-  // APOLOGY AND FORGIVENESS
-  const apology =
-    /\b(sorry|sry|my bad|i apologize|forgive me)\b/i;
+  const userId = message.author.id;
+  const key = `${message.guildId}:${userId}`;
 
-  const spam = spamTracker.get(userId);
-
-  if (apology.test(playerMessage) && spam?.level > 0) {
-    spamTracker.delete(userId);
-
-    return message.reply(
-      "Aight you're good 😭🤝 apology accepted. We're cool."
-    );
-  }
-
-  // ANTI-SPAM
-  const tracker = spam || {
-    times: [],
-    level: 0
-  };
-
-  tracker.times = tracker.times.filter(
-    time => now - time < 10000
-  );
-
-  tracker.times.push(now);
-
-  if (tracker.times.length > 5) {
-    tracker.level = Math.min(tracker.level + 1, 3);
-    spamTracker.set(userId, tracker);
-
-    const warnings = [
-      "BRO 😭 chill, let me breathe.",
-      "ARE YOU OKAY?? STOP SPAMMING ME 💀",
-      "Alr bro im gay then"
-    ];
-
-    return message.reply(
-      warnings[tracker.level - 1]
-    );
-  }
-
-  spamTracker.set(userId, tracker);
-
-  // JJK BATTLE
-  if (battles.has(key)) {
-    const result = handleBattle(key, playerMessage);
-    return message.reply(result);
-  }
-
-  const challenge =
-    /\b(fight me|battle me|1v1|let's battle|lets battle|wanna fight|domain clash|jjk battle|challenge me)\b/i;
-
-  if (challenge.test(playerMessage)) {
-    const result = startBattle(key);
-    return message.reply(result);
-  }
-
-  // CONVERSATION MEMORY
   const history = conversations.get(key) || [];
 
   history.push({
