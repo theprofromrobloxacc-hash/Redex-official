@@ -1,7 +1,8 @@
 
 const {
   Client,
-  GatewayIntentBits
+  GatewayIntentBits,
+  EmbedBuilder
 } = require("discord.js");
 
 const express = require("express");
@@ -19,20 +20,24 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("Redex Official server started.");
 });
 
-// DISCORD
+// DISCORD CLIENT
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildMembers
   ]
 });
 
 const CHAT_CHANNEL_ID = "1572516274339188778";
+const WELCOME_CHANNEL_ID = "1550474487647174726";
 
-// GROQ
+// Add your hosted banner URL here later.
+const WELCOME_BANNER_URL = "";
+
+// GROQ SETTINGS
 const MODEL = "openai/gpt-oss-20b";
-
 const conversations = new Map();
 
 // PERSONALITY
@@ -106,8 +111,7 @@ async function askGroq(history) {
     throw new Error(`Groq HTTP ${response.status}`);
   }
 
-  const answer =
-    data.choices?.[0]?.message?.content?.trim();
+  const answer = data.choices?.[0]?.message?.content?.trim();
 
   if (!answer) {
     throw new Error("Groq returned an empty answer");
@@ -120,7 +124,6 @@ async function askGroq(history) {
 client.once("ready", async () => {
   console.log(`Redex Official online as ${client.user.tag}`);
 
-  // REGISTER SLASH COMMANDS
   try {
     await client.application.commands.set(
       commands.map(command => command.toJSON())
@@ -129,6 +132,88 @@ client.once("ready", async () => {
     console.log(`${commands.length} slash commands registered.`);
   } catch (error) {
     console.error("Command registration failed:", error);
+  }
+});
+
+// WELCOME SYSTEM
+client.on("guildMemberAdd", async member => {
+  try {
+    const channel = await member.guild.channels
+      .fetch(WELCOME_CHANNEL_ID)
+      .catch(() => null);
+
+    if (!channel || !channel.isTextBased()) {
+      console.error("Welcome channel not found.");
+      return;
+    }
+
+    const memberCount = member.guild.memberCount;
+
+    const embed = new EmbedBuilder()
+      .setColor(0xE50914)
+      .setAuthor({
+        name: "REDEX OFFICIAL • NEW MEMBER",
+        iconURL: client.user.displayAvatarURL()
+      })
+      .setTitle(`WELCOME TO REDEX, ${member.user.username.toUpperCase()}!`)
+      .setDescription(
+        `We're excited to welcome you to **Redex Official!** 🎉\n\n` +
+        `You've just joined a growing community of gamers and creators. ` +
+        `Whether you're here to explore, chat, share experiences or discover ` +
+        `what Redex has to offer, we're happy to have you with us.\n\n` +
+
+        `**YOUR JOURNEY STARTS HERE**\n` +
+        `Take a moment to explore the server and get comfortable. ` +
+        `There's plenty to discover, so don't be shy about joining the conversation!\n\n` +
+
+        `**GET STARTED:**\n` +
+        `📖 Read the server rules and guidelines.\n` +
+        `👋 Introduce yourself to the community.\n` +
+        `📢 Keep up with announcements and updates.\n` +
+        `🎮 Explore the gaming and community channels.\n` +
+        `⭐ Chat with members and earn XP through Redex's leveling system.\n\n` +
+
+        `We're glad you're here. Make yourself at home! ❤️`
+      )
+      .setThumbnail(client.user.displayAvatarURL({ size: 256 }))
+      .addFields(
+        {
+          name: "👤 MEMBER NUMBER",
+          value: `#${memberCount.toLocaleString()}`,
+          inline: true
+        },
+        {
+          name: "🌐 TOTAL MEMBERS",
+          value: `${memberCount.toLocaleString()} members`,
+          inline: true
+        },
+        {
+          name: "🔴 COMMUNITY",
+          value: "Redex Official",
+          inline: false
+        }
+      )
+      .setFooter({
+        text: "REDEX OFFICIAL • WELCOME SYSTEM"
+      })
+      .setTimestamp();
+
+    if (WELCOME_BANNER_URL) {
+      embed.setImage(WELCOME_BANNER_URL);
+    }
+
+    await channel.send({
+      content: `🎊 Welcome to Redex Official, ${member}!`,
+      embeds: [embed],
+      allowedMentions: {
+        users: [member.id]
+      }
+    });
+
+    console.log(`Welcomed ${member.user.tag} to the server.`);
+
+  } catch (error) {
+    console.error("Welcome system error:", error);
   }
 });
 
@@ -158,7 +243,7 @@ client.on("interactionCreate", async interaction => {
 client.on("messageCreate", async message => {
   if (message.author.bot || !message.guild) return;
 
-  // RUN LEVELING, ANTI-SPAM AND OTHER MESSAGE HANDLERS
+  // LEVELING, ANTI-SPAM AND OTHER MESSAGE HANDLERS
   try {
     await handleMessage(message);
   } catch (error) {
