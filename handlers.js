@@ -15,11 +15,85 @@ async function handleCommand(interaction) {
     case "ping":
       return interaction.reply(`Pong! ${interaction.client.ws.ping}ms`);
 
-    case "help":
-      return interaction.reply({
-        content: "Redex Official commands: moderation, security, leveling, server tools and utilities.",
-        ephemeral: true
-      });
+    
+case "help": {
+  const helpEmbed = new EmbedBuilder()
+    .setColor(0xE50914)
+    .setAuthor({
+      name: "REDEX OFFICIAL • COMMAND CENTER",
+      iconURL: interaction.client.user.displayAvatarURL()
+    })
+    .setTitle("📖 Overview")
+    .setDescription(
+`Welcome to **Redex Official**!
+
+Here are all **40 available slash commands**, organized by category.
+
+🔴 **INFORMATION & UTILITY**
+\`/help\` — Show all commands
+\`/ping\` — Check bot latency
+\`/serverinfo\` — Server information
+\`/userinfo\` — Member information
+\`/avatar\` — Display an avatar
+\`/botinfo\` — Bot information
+\`/uptime\` — Check bot uptime
+\`/support\` — Get support
+\`/feedback\` — Send feedback
+
+🔴 **MODERATION**
+\`/ban\` — Ban a member
+\`/unban\` — Unban a user
+\`/kick\` — Kick a member
+\`/timeout\` — Timeout a member
+\`/untimeout\` — Remove a timeout
+\`/warn\` — Warn a member
+\`/warnings\` — View warnings
+\`/clear\` — Delete messages
+\`/purgeuser\` — Delete member messages
+\`/slowmode\` — Set channel slowmode
+
+🔴 **SERVER MANAGEMENT**
+\`/lock\` — Lock a channel
+\`/unlock\` — Unlock a channel
+\`/nick\` — Change a nickname
+\`/roleadd\` — Give a member a role
+\`/roleremove\` — Remove a member's role
+\`/say\` — Make Redex send a message
+\`/announce\` — Send an announcement
+\`/embed\` — Create an embed
+\`/poll\` — Create a poll
+\`/report\` — Report a member
+
+🔴 **LEVELING SYSTEM**
+\`/rank\` — View XP rank
+\`/leaderboard\` — View XP leaderboard
+\`/level\` — View leveling settings
+\`/setlevel\` — Set a member's level
+\`/resetxp\` — Reset member XP
+
+🔴 **WELCOME & LOGS**
+\`/welcome\` — Configure welcome messages
+\`/goodbye\` — Configure goodbye messages
+\`/logchannel\` — Set moderation log channel
+
+🔴 **SECURITY**
+\`/security\` — View security settings
+\`/antispam\` — Configure anti-spam
+\`/antiinvite\` — Configure invite protection
+
+**Total: 40 Commands**`
+    )
+    .setFooter({
+      text: "Redex Official • Powered by Redex",
+      iconURL: interaction.client.user.displayAvatarURL()
+    })
+    .setTimestamp();
+
+  return interaction.reply({
+    embeds: [helpEmbed],
+    ephemeral: true
+  });
+}
 
     case "ban":
       if (!target) return interaction.reply({ content: "Member not found.", ephemeral: true });
