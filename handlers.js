@@ -1,25 +1,27 @@
 
-const { EmbedBuilder } = require("discord.js");
-const { awardXP } = require("./leveling");
+const {
+  EmbedBuilder,
+  PermissionFlagsBits
+} = require("discord.js");
 
-const RED = 0xE50914;
+const {
+  awardXP,
+  getLevel,
+  getUserXP,
+  MAX_LEVEL
+} = require("./leveling");
+
+const { version } = require("discord.js");
 
 const warnings = new Map();
-const xp = new Map();
 const spam = new Map();
 
-const XP_PER_MESSAGE = 5;
-const XP_PER_LEVEL = 100;
-
-// REDEX EMBED DESIGN
 function createEmbed(title, description) {
   return new EmbedBuilder()
-    .setColor(RED)
+    .setColor(0xE50914)
     .setTitle(title)
     .setDescription(description)
-    .setFooter({
-      text: "Redex Official • Powered by Redex"
-    })
+    .setFooter({ text: "Redex Official • Powered by Redex" })
     .setTimestamp();
 }
 
@@ -34,7 +36,7 @@ async function handleCommand(interaction) {
   const { commandName, guild, options } = interaction;
 
   const user = options.getUser("user");
-  const target = user
+  const target = user && guild
     ? await guild.members.fetch(user.id).catch(() => null)
     : null;
 
@@ -43,18 +45,9 @@ async function handleCommand(interaction) {
   try {
     switch (commandName) {
 
-      // INFORMATION & UTILITY
-
-      case "ping":
-        return sendEmbed(
-          interaction,
-          "🏓 Pong!",
-          `Redex latency: **${interaction.client.ws.ping}ms**`
-        );
-
       case "help": {
         const helpEmbed = new EmbedBuilder()
-          .setColor(RED)
+          .setColor(0xE50914)
           .setAuthor({
             name: "REDEX OFFICIAL • COMMAND CENTER",
             iconURL: interaction.client.user.displayAvatarURL()
@@ -131,279 +124,155 @@ Here are all **40 available slash commands**, organized by category.
         });
       }
 
+      case "ping":
+        return sendEmbed(
+          interaction,
+          "🏓 Pong!",
+          `Bot latency: **${interaction.client.ws.ping}ms**`
+        );
+
+      case "ban":
+        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        await target.ban({ reason });
+        return sendEmbed(interaction, "🔨 Member Banned", `**${user.tag}** was banned.\nReason: ${reason}`);
+
+      case "kick":
+        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        await target.kick(reason);
+        return sendEmbed(interaction, "👢 Member Kicked", `**${user.tag}** was kicked.`);
+
+      case "timeout": {
+        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        const minutes = options.getInteger("minutes");
+        await target.timeout(minutes * 60000, reason);
+        return sendEmbed(interaction, "⏳ Member Timed Out", `**${user.tag}** was timed out for **${minutes} minutes**.`);
+      }
+
+      case "untimeout":
+        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        await target.timeout(null);
+        return sendEmbed(interaction, "✅ Timeout Removed", `Timeout removed from **${user.tag}**.`);
+
+      case "warn": {
+        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        const key = `${guild.id}:${user.id}`;
+        const list = warnings.get(key) || [];
+        list.push({ reason, date: new Date().toISOString() });
+        warnings.set(key, list);
+        return sendEmbed(interaction, "⚠️ Member Warned", `**${user.tag}** was warned.\nReason: ${reason}`);
+      }
+
+      case "warnings": {
+        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        const list = warnings.get(`${guild.id}:${user.id}`) || [];
+        const description = list.length
+          ? list.map((w, i) => `**${i + 1}.** ${w.reason}`).join("\n")
+          : "No warnings found.";
+        return sendEmbed(interaction, "⚠️ Warning History", description, true);
+      }
+
+      case "clear": {
+        const amount = options.getInteger("amount");
+        const deleted = await interaction.channel.bulkDelete(amount, true);
+        return sendEmbed(interaction, "🧹 Messages Cleared", `Deleted **${deleted.size}** messages.`, true);
+      }
+
+      case "slowmode": {
+        const seconds = options.getInteger("seconds");
+        await interaction.channel.setRateLimitPerUser(seconds);
+        return sendEmbed(interaction, "⏱️ Slowmode Updated", `Slowmode is now **${seconds} seconds**.`);
+      }
+
+      case "lock":
+        await interaction.channel.permissionOverwrites.edit(guild.roles.everyone, {
+          SendMessages: false
+        });
+        return sendEmbed(interaction, "🔒 Channel Locked", "This channel has been locked.");
+
+      case "unlock":
+        await interaction.channel.permissionOverwrites.edit(guild.roles.everyone, {
+          SendMessages: null
+        });
+        return sendEmbed(interaction, "🔓 Channel Unlocked", "This channel has been unlocked.");
+
+      case "rank": {
+        const memberUser = user || interaction.user;
+        const amount = getUserXP(guild.id, memberUser.id);
+        const level = getLevel(amount);
+
+        return sendEmbed(
+          interaction,
+          "⭐ Level Rank",
+          `**${memberUser.username}**\n\n🏆 Level: **${level.toLocaleString()}**\n✨ XP: **${amount.toLocaleString()}**\n🎯 Maximum level: **${MAX_LEVEL.toLocaleString()}**`
+        );
+      }
+
+      case "leaderboard": {
+        return sendEmbed(
+          interaction,
+          "🏆 Redex Leaderboard",
+          "The leaderboard display is coming next. Your XP is being tracked by Redex!"
+        );
+      }
+
+      case "uptime":
+        return sendEmbed(
+          interaction,
+          "⏰ Bot Uptime",
+          `Online for **${Math.floor(interaction.client.uptime / 60000)} minutes**.`
+        );
+
       case "serverinfo":
         return sendEmbed(
           interaction,
-          `🏠 ${guild.name}`,
-          `**Members:** ${guild.memberCount}\n**Server ID:** \`${guild.id}\`\n**Created:** <t:${Math.floor(guild.createdTimestamp / 1000)}:D>`
+          "🌐 Server Information",
+          `**${guild.name}**\nMembers: **${guild.memberCount}**`
         );
 
       case "userinfo": {
-        const selected = user || interaction.user;
-
+        const memberUser = user || interaction.user;
         return sendEmbed(
           interaction,
           "👤 User Information",
-          `**Username:** ${selected.tag}\n**User ID:** \`${selected.id}\`\n**Account Created:** <t:${Math.floor(selected.createdTimestamp / 1000)}:R>`
+          `User: **${memberUser.tag}**\nID: \`${memberUser.id}\``
         );
       }
 
       case "avatar": {
-        const selected = user || interaction.user;
-
+        const memberUser = user || interaction.user;
         const avatarEmbed = createEmbed(
-          "🖼️ Avatar",
-          `Avatar belonging to **${selected.tag}**`
-        );
+          "🖼️ User Avatar",
+          `Avatar of **${memberUser.username}**`
+        ).setImage(memberUser.displayAvatarURL({ size: 1024 }));
 
-        avatarEmbed.setImage(
-          selected.displayAvatarURL({ size: 1024 })
-        );
-
-        return interaction.reply({
-          embeds: [avatarEmbed]
-        });
+        return interaction.reply({ embeds: [avatarEmbed] });
       }
 
       case "botinfo":
         return sendEmbed(
           interaction,
           "🤖 Redex Official",
-          `**Library:** Discord.js ${require("discord.js").version}\n**Servers:** ${interaction.client.guilds.cache.size}\n**Bot ID:** \`${interaction.client.user.id}\``
+          `Discord.js version: **${version}**`
         );
 
-      case "uptime":
-        return sendEmbed(
-          interaction,
-          "⏱️ Bot Uptime",
-          `Redex has been online for **${Math.floor(interaction.client.uptime / 60000)} minutes**.`
-        );
-
-      // MODERATION
-
-      case "ban":
-        if (!target)
-          return sendEmbed(interaction, "❌ Member Not Found", "I couldn't find that member.", true);
-
-        await target.ban({ reason });
-
-        return sendEmbed(
-          interaction,
-          "🔨 Member Banned",
-          `**Member:** ${user.tag}\n**Reason:** ${reason}`
-        );
-
-      case "kick":
-        if (!target)
-          return sendEmbed(interaction, "❌ Member Not Found", "I couldn't find that member.", true);
-
-        await target.kick(reason);
-
-        return sendEmbed(
-          interaction,
-          "👢 Member Kicked",
-          `**Member:** ${user.tag}\n**Reason:** ${reason}`
-        );
-
-      case "timeout": {
-        if (!target)
-          return sendEmbed(interaction, "❌ Member Not Found", "I couldn't find that member.", true);
-
-        const minutes = options.getInteger("minutes");
-
-        await target.timeout(minutes * 60000, reason);
-
-        return sendEmbed(
-          interaction,
-          "⏳ Member Timed Out",
-          `**Member:** ${user.tag}\n**Duration:** ${minutes} minutes\n**Reason:** ${reason}`
-        );
-      }
-
-      case "untimeout":
-        if (!target)
-          return sendEmbed(interaction, "❌ Member Not Found", "I couldn't find that member.", true);
-
-        await target.timeout(null);
-
-        return sendEmbed(
-          interaction,
-          "✅ Timeout Removed",
-          `Timeout removed from **${user.tag}**.`
-        );
-
-      case "warn": {
-        if (!target)
-          return sendEmbed(interaction, "❌ Member Not Found", "I couldn't find that member.", true);
-
-        const key = `${guild.id}:${user.id}`;
-        const list = warnings.get(key) || [];
-
-        list.push({
-          reason,
-          date: new Date().toISOString()
-        });
-
-        warnings.set(key, list);
-
-        return sendEmbed(
-          interaction,
-          "⚠️ Warning Issued",
-          `**Member:** ${user.tag}\n**Reason:** ${reason}\n**Total Warnings:** ${list.length}`
-        );
-      }
-
-      case "warnings": {
-        if (!target)
-          return sendEmbed(interaction, "❌ Member Not Found", "I couldn't find that member.", true);
-
-        const list = warnings.get(`${guild.id}:${user.id}`) || [];
-
-        const description = list.length
-          ? list.map((w, i) => `**${i + 1}.** ${w.reason}`).join("\n")
-          : "No warnings found.";
-
-        return sendEmbed(
-          interaction,
-          "⚠️ Member Warnings",
-          `**${user.tag}**\n\n${description}`,
-          true
-        );
-      }
-
-      case "clear": {
-        const amount = options.getInteger("amount");
-        const deleted = await interaction.channel.bulkDelete(amount, true);
-
-        return sendEmbed(
-          interaction,
-          "🧹 Messages Cleared",
-          `Successfully deleted **${deleted.size} messages**.`,
-          true
-        );
-      }
-
-      case "slowmode": {
-        const seconds = options.getInteger("seconds");
-
-        await interaction.channel.setRateLimitPerUser(seconds);
-
-        return sendEmbed(
-          interaction,
-          "🐢 Slowmode Updated",
-          `Slowmode is now set to **${seconds} seconds**.`
-        );
-      }
-
-      case "lock":
-        await interaction.channel.permissionOverwrites.edit(
-          guild.roles.everyone,
-          { SendMessages: false }
-        );
-
-        return sendEmbed(
-          interaction,
-          "🔒 Channel Locked",
-          "Members can no longer send messages in this channel."
-        );
-
-      case "unlock":
-        await interaction.channel.permissionOverwrites.edit(
-          guild.roles.everyone,
-          { SendMessages: null }
-        );
-
-        return sendEmbed(
-          interaction,
-          "🔓 Channel Unlocked",
-          "Channel permissions have been restored."
-        );
-
-      // LEVELING SYSTEM
-
-      case "rank": {
-        const selected = user || interaction.user;
-        const amount = xp.get(`${guild.id}:${selected.id}`) || 0;
-        const level = Math.floor(amount / XP_PER_LEVEL) + 1;
-        const progress = amount % XP_PER_LEVEL;
-
-        return sendEmbed(
-          interaction,
-          "⭐ Level & XP Rank",
-          `**Member:** ${selected.username}\n**Level:** ${level}\n**Total XP:** ${amount}\n**Progress:** ${progress}/${XP_PER_LEVEL} XP\n**Next Level:** ${XP_PER_LEVEL - progress} XP remaining`
-        );
-      }
-
-      case "leaderboard": {
-        const rows = [...xp.entries()]
-          .filter(([key]) => key.startsWith(`${guild.id}:`))
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 10);
-
-        const description = rows.length
-          ? rows.map(([key, value], i) =>
-              `**${i + 1}.** <@${key.split(":")[1]}> — **${value} XP**`
-            ).join("\n")
-          : "No XP earned yet.";
-
-        return sendEmbed(
-          interaction,
-          "🏆 XP Leaderboard",
-          description
-        );
-      }
-
-      case "level":
-        return sendEmbed(
-          interaction,
-          "📈 Leveling System",
-          `**XP per message:** ${XP_PER_MESSAGE}\n**XP required per level:** ${XP_PER_LEVEL}\n**System:** Earn XP by chatting in the server.`
-        );
-
-      // SERVER TOOLS
-
-      case "say": {
-        const message = options.getString("message");
-
+      case "say":
         await interaction.channel.send({
-          embeds: [
-            createEmbed("📨 Redex Message", message)
-          ]
+          embeds: [createEmbed("💬 Redex Says", options.getString("message"))]
         });
+        return sendEmbed(interaction, "✅ Message Sent", "Your message was sent.", true);
 
-        return sendEmbed(
-          interaction,
-          "✅ Message Sent",
-          "Your message was successfully sent.",
-          true
-        );
-      }
-
-      case "announce": {
-        const message = options.getString("message");
-
+      case "announce":
         await interaction.channel.send({
-          embeds: [
-            createEmbed("📢 Redex Announcement", message)
-          ]
+          embeds: [createEmbed("📢 Announcement", options.getString("message"))]
         });
-
-        return sendEmbed(
-          interaction,
-          "✅ Announcement Published",
-          "Your announcement has been posted.",
-          true
-        );
-      }
+        return sendEmbed(interaction, "✅ Announcement Sent", "Your announcement was posted.", true);
 
       case "poll": {
-        const question = options.getString("question");
-
         const pollMessage = await interaction.channel.send({
           embeds: [
             createEmbed(
-              "📊 Community Poll",
-              `**${question}**\n\n👍 Yes\n👎 No`
+              "📊 Poll",
+              `**${options.getString("question")}**\n\n👍 Yes\n👎 No`
             )
           ]
         });
@@ -411,34 +280,17 @@ Here are all **40 available slash commands**, organized by category.
         await pollMessage.react("👍");
         await pollMessage.react("👎");
 
-        return sendEmbed(
-          interaction,
-          "✅ Poll Created",
-          "Your poll is now live.",
-          true
-        );
+        return sendEmbed(interaction, "✅ Poll Created", "Your poll is live.", true);
       }
 
       case "embed": {
-        const customEmbed = new EmbedBuilder()
+        const embed = new EmbedBuilder()
           .setTitle(options.getString("title"))
           .setDescription(options.getString("description"))
-          .setColor(RED)
-          .setFooter({
-            text: "Redex Official • Powered by Redex"
-          })
-          .setTimestamp();
+          .setColor(0xE50914);
 
-        await interaction.channel.send({
-          embeds: [customEmbed]
-        });
-
-        return sendEmbed(
-          interaction,
-          "✅ Embed Created",
-          "Your custom embed has been published.",
-          true
-        );
+        await interaction.channel.send({ embeds: [embed] });
+        return sendEmbed(interaction, "✅ Embed Created", "Your embed was posted.", true);
       }
 
       case "report": {
@@ -446,26 +298,14 @@ Here are all **40 available slash commands**, organized by category.
         const reportReason = options.getString("reason");
         const owner = interaction.client.application.owner;
 
-        if (owner && reportUser) {
-          const reportEmbed = createEmbed(
-            "🚨 New Member Report",
-            `**Server:** ${guild.name}\n**Reported User:** ${reportUser.tag}\n**Reported By:** ${interaction.user.tag}\n**Reason:** ${reportReason}`
-          );
-
-          await owner.send({
-            embeds: [reportEmbed]
-          }).catch(() => {});
+        if (owner) {
+          await owner.send(
+            `Report in ${guild.name}: ${reportUser.tag} — ${reportReason}`
+          ).catch(() => {});
         }
 
-        return sendEmbed(
-          interaction,
-          "✅ Report Submitted",
-          "Thank you. Your report has been submitted.",
-          true
-        );
+        return sendEmbed(interaction, "📩 Report Submitted", "Thank you for your report.", true);
       }
-
-      // SECURITY
 
       case "security":
         return sendEmbed(
@@ -477,23 +317,30 @@ Here are all **40 available slash commands**, organized by category.
       case "support":
         return sendEmbed(
           interaction,
-          "🛟 Redex Support",
-          "Contact a server moderator if you need assistance."
+          "🆘 Support",
+          "Contact a server moderator for support."
         );
 
       case "feedback":
         return sendEmbed(
           interaction,
-          "💬 Feedback Received",
-          "Thank you for helping improve Redex Official!",
+          "💬 Feedback",
+          "Thanks for your feedback!",
           true
+        );
+
+      case "level":
+        return sendEmbed(
+          interaction,
+          "⭐ Redex Leveling",
+          `XP per message: **5**\nXP per level: **100**\nMaximum level: **${MAX_LEVEL.toLocaleString()}**`
         );
 
       default:
         return sendEmbed(
           interaction,
-          "🚧 Command Not Connected",
-          `The command \`/${commandName}\` does not have a handler connected yet.`,
+          "🚧 Not Connected Yet",
+          "This command has not been connected yet.",
           true
         );
     }
@@ -502,7 +349,7 @@ Here are all **40 available slash commands**, organized by category.
 
     const errorEmbed = createEmbed(
       "❌ Command Error",
-      "Something went wrong while running this command. Please check the bot logs."
+      "Something went wrong while running this command."
     );
 
     if (interaction.replied || interaction.deferred) {
@@ -519,21 +366,19 @@ Here are all **40 available slash commands**, organized by category.
   }
 }
 
-// MESSAGE SYSTEM & XP
 async function handleMessage(message) {
   if (!message.guild || message.author.bot) return;
 
+  // Award XP through the separate leveling.js file
+  await awardXP(message);
+
+  // Anti-spam protection
   const key = `${message.guild.id}:${message.author.id}`;
-
-  // Give XP
-  const currentXP = xp.get(key) || 0;
-  xp.set(key, currentXP + XP_PER_MESSAGE);
-
-  // Anti-spam
   const now = Date.now();
 
-  const recent = (spam.get(key) || [])
-    .filter(time => now - time < 5000);
+  const recent = (spam.get(key) || []).filter(
+    time => now - time < 5000
+  );
 
   recent.push(now);
   spam.set(key, recent);
@@ -546,7 +391,7 @@ async function handleMessage(message) {
 
     spam.set(key, []);
 
-    message.channel.send({
+    await message.channel.send({
       embeds: [
         createEmbed(
           "⚠️ Anti-Spam Protection",
