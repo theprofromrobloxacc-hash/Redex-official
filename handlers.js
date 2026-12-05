@@ -1,5 +1,6 @@
 
 const { EmbedBuilder } = require("discord.js");
+const { awardXP } = require("./leveling");
 
 const RED = 0xE50914;
 
@@ -519,7 +520,7 @@ Here are all **40 available slash commands**, organized by category.
 }
 
 // MESSAGE SYSTEM & XP
-function handleMessage(message) {
+async function handleMessage(message) {
   if (!message.guild || message.author.bot) return;
 
   const key = `${message.guild.id}:${message.author.id}`;
