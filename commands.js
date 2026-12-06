@@ -192,7 +192,7 @@ const commands = [
   new SlashCommandBuilder()
     .setName("support").setDescription("Get support information"),
 
-  p
+  // p hi little p
   new SlashCommandBuilder()
     .setName("accept")
     .setDescription("Accept a member's verification")
