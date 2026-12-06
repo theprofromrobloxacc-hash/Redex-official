@@ -218,8 +218,36 @@ client.on("guildMemberAdd", async member => {
 });
 
 // SLASH COMMAND SYSTEM
+
 client.on("interactionCreate", async interaction => {
   if (!interaction.isChatInputCommand()) return;
+
+  console.log(`Received command: ${interaction.commandName}`);
+
+  // DIRECT PING TEST
+  if (interaction.commandName === "ping") {
+    await interaction.reply("🏓 Pong! Redex is responding!");
+    return;
+  }
+
+  try {
+    await handleCommand(interaction);
+  } catch (error) {
+    console.error("Command error:", error);
+
+    const reply = {
+      content: "Something went wrong while running that command 😭",
+      ephemeral: true
+    };
+
+    if (interaction.deferred || interaction.replied) {
+      await interaction.followUp(reply).catch(console.error);
+    } else {
+      await interaction.reply(reply).catch(console.error);
+    }
+  }
+});
+
 
   try {
     await handleCommand(interaction);
