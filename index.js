@@ -4,7 +4,15 @@ const {
   GatewayIntentBits,
   EmbedBuilder
 } = require("discord.js");
-const setupVerification = require("./verification");
+let setupVerification;
+
+try {
+  setupVerification = require("./verification");
+  console.log("Verification module loaded successfully.");
+} catch (error) {
+  console.error("VERIFICATION MODULE LOAD FAILED:", error);
+  throw error;
+}
 
 const express = require("express");
 const { handleCommand, handleMessage } = require("./handlers");
