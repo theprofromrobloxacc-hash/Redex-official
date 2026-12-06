@@ -340,6 +340,15 @@ function setupVerification(client) {
   client.on("guildMemberAdd", handleMemberJoin);
 
   client.on("interactionCreate", async interaction => {
+    if (
+  interaction.commandName === "decline" &&
+  interaction.channelId === "1578983374113218582"
+) {
+  return interaction.reply({
+    content: "You cannot use /decline in the Accept channel.",
+    ephemeral: true
+  });
+    }
     try {
       if (interaction.isButton()) {
         if (interaction.customId === VERIFY_BUTTON_ID) {
