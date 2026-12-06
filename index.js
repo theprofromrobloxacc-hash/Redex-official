@@ -1,4 +1,3 @@
-
 const {
   Client,
   GatewayIntentBits,
@@ -8,6 +7,10 @@ const {
 const express = require("express");
 const { handleCommand, handleMessage } = require("./handlers");
 const commands = require("./commands");
+
+// ==========================================
+// EXPRESS SERVER
+// ==========================================
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,7 +23,10 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log("Redex Official server started.");
 });
 
+// ==========================================
 // DISCORD CLIENT
+// ==========================================
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -30,17 +36,23 @@ const client = new Client({
   ]
 });
 
+// ==========================================
+// SETTINGS
+// ==========================================
+
 const CHAT_CHANNEL_ID = "1572516274339188778";
 const WELCOME_CHANNEL_ID = "1550474487647174726";
 
-// Add your hosted banner URL here later.
 const WELCOME_BANNER_URL = "";
 
-// GROQ SETTINGS
 const MODEL = "openai/gpt-oss-20b";
+
 const conversations = new Map();
 
-// PERSONALITY
+// ==========================================
+// REDEX PERSONALITY
+// ==========================================
+
 const SYSTEM_PROMPT = `
 You are Redex Official, the friend of a gaming Discord community.
 
@@ -75,7 +87,10 @@ You are Redex Official.
 You belong to the Redex community.
 `;
 
-// GROQ REQUEST
+// ==========================================
+// GROQ AI
+// ==========================================
+
 async function askGroq(history) {
   if (!process.env.GROQ_API_KEY) {
     throw new Error("GROQ_API_KEY is missing");
@@ -111,7 +126,8 @@ async function askGroq(history) {
     throw new Error(`Groq HTTP ${response.status}`);
   }
 
-  const answer = data.choices?.[0]?.message?.content?.trim();
+  const answer =
+    data.choices?.[0]?.message?.content?.trim();
 
   if (!answer) {
     throw new Error("Groq returned an empty answer");
@@ -120,7 +136,10 @@ async function askGroq(history) {
   return answer;
 }
 
-// BOT ONLINE
+// ==========================================
+// BOT READY
+// ==========================================
+
 client.once("ready", async () => {
   console.log(`Redex Official online as ${client.user.tag}`);
 
@@ -135,7 +154,10 @@ client.once("ready", async () => {
   }
 });
 
+// ==========================================
 // WELCOME SYSTEM
+// ==========================================
+
 client.on("guildMemberAdd", async member => {
   try {
     const channel = await member.guild.channels
@@ -155,27 +177,28 @@ client.on("guildMemberAdd", async member => {
         name: "REDEX OFFICIAL • NEW MEMBER",
         iconURL: client.user.displayAvatarURL()
       })
-      .setTitle(`WELCOME TO REDEX, ${member.user.username.toUpperCase()}!`)
+      .setTitle(
+        `WELCOME TO REDEX, ${member.user.username.toUpperCase()}!`
+      )
       .setDescription(
         `We're excited to welcome you to **Redex Official!** 🎉\n\n` +
         `You've just joined a growing community of gamers and creators. ` +
         `Whether you're here to explore, chat, share experiences or discover ` +
         `what Redex has to offer, we're happy to have you with us.\n\n` +
-
         `**YOUR JOURNEY STARTS HERE**\n` +
         `Take a moment to explore the server and get comfortable. ` +
         `There's plenty to discover, so don't be shy about joining the conversation!\n\n` +
-
         `**GET STARTED:**\n` +
         `📖 Read the server rules and guidelines.\n` +
         `👋 Introduce yourself to the community.\n` +
         `📢 Keep up with announcements and updates.\n` +
         `🎮 Explore the gaming and community channels.\n` +
         `⭐ Chat with members and earn XP through Redex's leveling system.\n\n` +
-
         `We're glad you're here. Make yourself at home! ❤️`
       )
-      .setThumbnail(client.user.displayAvatarURL({ size: 256 }))
+      .setThumbnail(
+        client.user.displayAvatarURL({ size: 256 })
+      )
       .addFields(
         {
           name: "👤 MEMBER NUMBER",
@@ -217,21 +240,26 @@ client.on("guildMemberAdd", async member => {
   }
 });
 
+// ==========================================
 // SLASH COMMAND SYSTEM
+// ==========================================
 
 client.on("interactionCreate", async interaction => {
   if (!interaction.isChatInputCommand()) return;
 
   console.log(`Received command: ${interaction.commandName}`);
 
-  // DIRECT PING TEST
-  if (interaction.commandName === "ping") {
-    await interaction.reply("🏓 Pong! Redex is responding!");
-    return;
-  }
-
   try {
+    // DIRECT PING TEST
+    if (interaction.commandName === "ping") {
+      await interaction.reply(
+        "🔴 Redex is online! Systems operational."
+      );
+      return;
+    }
+
     await handleCommand(interaction);
+
   } catch (error) {
     console.error("Command error:", error);
 
@@ -248,37 +276,21 @@ client.on("interactionCreate", async interaction => {
   }
 });
 
+// ==========================================
+// MESSAGE SYSTEM + LEVELING
+// ==========================================
 
-  try {
-    await handleCommand(interaction);
-  } catch (error) {
-    console.error("Command error:", error);
-
-    const reply = {
-      content: "Something went wrong while running that command 😭",
-      ephemeral: true
-    };
-
-    if (interaction.deferred || interaction.replied) {
-      await interaction.followUp(reply).catch(console.error);
-    } else {
-      await interaction.reply(reply).catch(console.error);
-    }
-  }
-});
-
-// MESSAGE SYSTEM
 client.on("messageCreate", async message => {
   if (message.author.bot || !message.guild) return;
 
-  // LEVELING, ANTI-SPAM AND OTHER MESSAGE HANDLERS
+  // LEVELING AND OTHER MESSAGE HANDLERS
   try {
     await handleMessage(message);
   } catch (error) {
     console.error("Message handler error:", error);
   }
 
-  // AI CHAT ONLY IN THE CONFIGURED CHANNEL
+  // AI CHAT CHANNEL
   if (message.channelId !== CHAT_CHANNEL_ID) return;
 
   const playerMessage = message.content
@@ -324,7 +336,14 @@ client.on("messageCreate", async message => {
   }
 });
 
+// ==========================================
 // DISCORD LOGIN
-client.login(process.env.DISCORD_TOKEN).catch(error => {
-  console.error("Discord login error:", error);
-});
+// ==========================================
+
+if (!process.env.DISCORD_TOKEN) {
+  console.error("DISCORD_TOKEN is missing from Render!");
+} else {
+  client.login(process.env.DISCORD_TOKEN).catch(error => {
+    console.error("Discord login error:", error);
+  });
+}
