@@ -192,9 +192,33 @@ const commands = [
   new SlashCommandBuilder()
     .setName("support").setDescription("Get support information"),
 
+  p
   new SlashCommandBuilder()
-    .setName("feedback").setDescription("Send feedback")
-    .addStringOption(o => o.setName("message").setDescription("Your feedback").setRequired(true))
+    .setName("accept")
+    .setDescription("Accept a member's verification")
+    .addSubcommand(sub =>
+      sub.setName("verification")
+        .setDescription("Approve a pending verification")
+        .addUserOption(o =>
+          o.setName("user")
+            .setDescription("Member to approve")
+            .setRequired(true)
+        )
+    ),
+
+  new SlashCommandBuilder()
+    .setName("decline")
+    .setDescription("Decline a member's verification")
+    .addSubcommand(sub =>
+      sub.setName("verification")
+        .setDescription("Decline a pending verification")
+        .addUserOption(o =>
+          o.setName("user")
+            .setDescription("Member to decline")
+            .setRequired(true)
+        )
+    )
+
 ];
 
 module.exports = commands;
