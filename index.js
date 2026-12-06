@@ -1,3 +1,4 @@
+
 const {
   Client,
   GatewayIntentBits,
@@ -42,6 +43,7 @@ const client = new Client({
 
 const CHAT_CHANNEL_ID = "1572516274339188778";
 const WELCOME_CHANNEL_ID = "1550474487647174726";
+const GOODBYE_CHANNEL_ID = "1551573742268719215";
 
 const WELCOME_BANNER_URL = "";
 
@@ -241,6 +243,71 @@ client.on("guildMemberAdd", async member => {
 });
 
 // ==========================================
+// GOODBYE SYSTEM
+// ==========================================
+
+client.on("guildMemberRemove", async member => {
+  try {
+    const channel = await member.guild.channels
+      .fetch(GOODBYE_CHANNEL_ID)
+      .catch(() => null);
+
+    if (!channel || !channel.isTextBased()) {
+      console.error("Goodbye channel not found.");
+      return;
+    }
+
+    const memberCount = member.guild.memberCount;
+
+    const goodbyeEmbed = new EmbedBuilder()
+      .setColor(0xB00000)
+      .setAuthor({
+        name: "REDEX OFFICIAL • MEMBER DEPARTURE",
+        iconURL: client.user.displayAvatarURL()
+      })
+      .setTitle("👋 SOMEONE HAS LEFT REDEX")
+      .setDescription(
+        `**${member.user.username}** has left the Redex community.\n\n` +
+        `We're sorry to see you go. Thank you for being part of Redex Official.\n\n` +
+        `Every member makes this community what it is, and you'll always be welcome back. ❤️`
+      )
+      .setThumbnail(
+        member.user.displayAvatarURL({ size: 256 })
+      )
+      .addFields(
+        {
+          name: "👤 MEMBER",
+          value: member.user.tag,
+          inline: true
+        },
+        {
+          name: "🌐 MEMBERS REMAINING",
+          value: `${memberCount.toLocaleString()} members`,
+          inline: true
+        },
+        {
+          name: "🔴 COMMUNITY",
+          value: "Redex Official",
+          inline: false
+        }
+      )
+      .setFooter({
+        text: "REDEX OFFICIAL • GOODBYE SYSTEM"
+      })
+      .setTimestamp();
+
+    await channel.send({
+      embeds: [goodbyeEmbed]
+    });
+
+    console.log(`Goodbye message sent for ${member.user.tag}.`);
+
+  } catch (error) {
+    console.error("Goodbye system error:", error);
+  }
+});
+
+// ==========================================
 // SLASH COMMAND SYSTEM
 // ==========================================
 
@@ -250,7 +317,6 @@ client.on("interactionCreate", async interaction => {
   console.log(`Received command: ${interaction.commandName}`);
 
   try {
-    // DIRECT PING TEST
     if (interaction.commandName === "ping") {
       await interaction.reply(
         "🔴 Redex is online! Systems operational."
@@ -283,14 +349,12 @@ client.on("interactionCreate", async interaction => {
 client.on("messageCreate", async message => {
   if (message.author.bot || !message.guild) return;
 
-  // LEVELING AND OTHER MESSAGE HANDLERS
   try {
     await handleMessage(message);
   } catch (error) {
     console.error("Message handler error:", error);
   }
 
-  // AI CHAT CHANNEL
   if (message.channelId !== CHAT_CHANNEL_ID) return;
 
   const playerMessage = message.content
