@@ -4,6 +4,7 @@ const {
   GatewayIntentBits,
   EmbedBuilder
 } = require("discord.js");
+const setupVerification = require("./verification");
 
 const express = require("express");
 const { handleCommand, handleMessage } = require("./handlers");
@@ -36,6 +37,8 @@ const client = new Client({
     GatewayIntentBits.GuildMembers
   ]
 });
+
+setupVerification(client);
 
 // ==========================================
 // SETTINGS
