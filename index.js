@@ -322,10 +322,19 @@ client.on("guildMemberRemove", async member => {
 // SLASH COMMAND SYSTEM
 // ==========================================
 
+
 client.on("interactionCreate", async interaction => {
   if (!interaction.isChatInputCommand()) return;
 
   console.log(`Received command: ${interaction.commandName}`);
+
+  // Verification commands are handled by verification.js
+  if (
+    interaction.commandName === "accept" ||
+    interaction.commandName === "decline"
+  ) {
+    return;
+  }
 
   try {
     if (interaction.commandName === "ping") {
@@ -341,7 +350,7 @@ client.on("interactionCreate", async interaction => {
     console.error("Command error:", error);
 
     const reply = {
-      content: "Something went wrong while running that command 😭",
+      content: "Something went wrong while running that command ",
       ephemeral: true
     };
 
@@ -352,6 +361,7 @@ client.on("interactionCreate", async interaction => {
     }
   }
 });
+
 
 // ==========================================
 // MESSAGE SYSTEM + LEVELING
