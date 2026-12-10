@@ -495,6 +495,22 @@ const commands = [
         )
     )
     .setDefaultMemberPermissions(P.ManageRoles)
+  
+new SlashCommandBuilder()
+  .setName("imagelink")
+  .setDescription("Generate a Discord CDN image link")
+  .addSubcommand(subcommand =>
+    subcommand
+      .setName("builder")
+      .setDescription("Turn an uploaded image into a link")
+      .addAttachmentOption(option =>
+        option
+          .setName("image")
+          .setDescription("Upload the image")
+          .setRequired(true)
+      )
+  ),
+
 
 ];
 
