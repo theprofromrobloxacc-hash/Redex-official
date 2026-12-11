@@ -86,6 +86,7 @@ Explore the commands available to you.
 \`/uptime\` — Check bot uptime
 \`/support\` — Get support
 \`/feedback\` — Send feedback
+\`/imagelink builder\` — Generate an image link
 
 🔴 **MODERATION**
 \`/ban\` — Ban a member
@@ -198,6 +199,64 @@ Explore the commands available to you.
           "🤖 Redex Official",
           `Discord.js version: **${version}**`
         );
+
+      // ==========================================
+      // IMAGE LINK BUILDER
+      // ==========================================
+
+      case "imagelink": {
+        const subcommand = options.getSubcommand();
+
+        if (subcommand !== "builder") {
+          return sendEmbed(
+            interaction,
+            "❌ Error",
+            "Unknown image link builder option.",
+            true
+          );
+        }
+
+        const image = options.getAttachment("image");
+
+        if (!image) {
+          return sendEmbed(
+            interaction,
+            "❌ Missing Image",
+            "Please upload an image.",
+            true
+          );
+        }
+
+        const isImage =
+          image.contentType?.startsWith("image/") ||
+          /\.(png|jpe?g|gif|webp|avif)$/i.test(image.name || "");
+
+        if (!isImage) {
+          return sendEmbed(
+            interaction,
+            "❌ Invalid Image",
+            "Please upload a valid image file.",
+            true
+          );
+        }
+
+        const imageEmbed = new EmbedBuilder()
+          .setColor(0xE50914)
+          .setTitle("🖼️ IMAGE LINK GENERATED")
+          .setDescription(
+            `Your image link is ready!\n\n[Click here to open your image](${image.url})`
+          )
+          .setImage(image.url)
+          .setFooter({
+            text: "Redex Official • Image Link Builder"
+          })
+          .setTimestamp();
+
+        return interaction.reply({
+          content: image.url,
+          embeds: [imageEmbed]
+        });
+      }
 
       // ==========================================
       // MODERATION
