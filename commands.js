@@ -9,9 +9,7 @@ const P = PermissionFlagsBits;
 
 const commands = [
 
-  // ==========================================
   // INFORMATION & UTILITY
-  // ==========================================
 
   new SlashCommandBuilder()
     .setName("help")
@@ -59,9 +57,7 @@ const commands = [
     .setName("feedback")
     .setDescription("Send feedback about Redex"),
 
-  // ==========================================
   // MODERATION
-  // ==========================================
 
   new SlashCommandBuilder()
     .setName("ban")
@@ -206,9 +202,7 @@ const commands = [
     )
     .setDefaultMemberPermissions(P.ManageMessages),
 
-  // ==========================================
   // SERVER MANAGEMENT
-  // ==========================================
 
   new SlashCommandBuilder()
     .setName("lock")
@@ -349,9 +343,7 @@ const commands = [
         .setRequired(true)
     ),
 
-  // ==========================================
   // LEVELING SYSTEM
-  // ==========================================
 
   new SlashCommandBuilder()
     .setName("rank")
@@ -397,9 +389,7 @@ const commands = [
     )
     .setDefaultMemberPermissions(P.ManageGuild),
 
-  // ==========================================
   // WELCOME & LOGS
-  // ==========================================
 
   new SlashCommandBuilder()
     .setName("welcome")
@@ -434,9 +424,7 @@ const commands = [
     )
     .setDefaultMemberPermissions(P.ManageGuild),
 
-  // ==========================================
   // SECURITY
-  // ==========================================
 
   new SlashCommandBuilder()
     .setName("security")
@@ -462,9 +450,7 @@ const commands = [
     )
     .setDefaultMemberPermissions(P.ManageGuild),
 
-  // ==========================================
   // VERIFICATION
-  // ==========================================
 
   new SlashCommandBuilder()
     .setName("accept")
@@ -494,23 +480,24 @@ const commands = [
             .setRequired(true)
         )
     )
-    .setDefaultMemberPermissions(P.ManageRoles)
-  
-new SlashCommandBuilder()
-  .setName("imagelink")
-  .setDescription("Generate a Discord CDN image link")
-  .addSubcommand(subcommand =>
-    subcommand
-      .setName("builder")
-      .setDescription("Turn an uploaded image into a link")
-      .addAttachmentOption(option =>
-        option
-          .setName("image")
-          .setDescription("Upload the image")
-          .setRequired(true)
-      )
-  ),
+    .setDefaultMemberPermissions(P.ManageRoles),
 
+  // IMAGE LINK BUILDER
+
+  new SlashCommandBuilder()
+    .setName("imagelink")
+    .setDescription("Generate a Discord CDN image link")
+    .addSubcommand(subcommand =>
+      subcommand
+        .setName("builder")
+        .setDescription("Turn an uploaded image into a link")
+        .addAttachmentOption(option =>
+          option
+            .setName("image")
+            .setDescription("Upload the image")
+            .setRequired(true)
+        )
+    )
 
 ];
 
