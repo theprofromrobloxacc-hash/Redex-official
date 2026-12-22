@@ -1,7 +1,7 @@
 
 const {
   EmbedBuilder,
-  PermissionFlagsBits
+  version
 } = require("discord.js");
 
 const {
@@ -14,8 +14,6 @@ const {
   MAX_LEVEL
 } = require("./leveling");
 
-const { version } = require("discord.js");
-
 const warnings = new Map();
 const spam = new Map();
 
@@ -24,7 +22,9 @@ function createEmbed(title, description) {
     .setColor(0xE50914)
     .setTitle(title)
     .setDescription(description)
-    .setFooter({ text: "Redex Official • Powered by Redex" })
+    .setFooter({
+      text: "Redex Official • Powered by Redex"
+    })
     .setTimestamp();
 }
 
@@ -40,7 +40,8 @@ function validImageUrl(url) {
 
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
+    return parsed.protocol === "https:" ||
+      parsed.protocol === "http:";
   } catch {
     return false;
   }
@@ -49,20 +50,24 @@ function validImageUrl(url) {
 async function handleCommand(interaction) {
   const { commandName, guild, options } = interaction;
 
-  const user = options.getUser("user");
-  const target = user && guild
-    ? await guild.members.fetch(user.id).catch(() => null)
-    : null;
-
-  const reason = options.getString("reason") || "No reason provided";
-
   try {
+    console.log(`[HANDLER START] /${commandName}`);
+
+    const user = options.getUser("user");
+
+    const target = user && guild
+      ? await guild.members.fetch(user.id).catch(error => {
+          console.error("[MEMBER FETCH ERROR]", error);
+          return null;
+        })
+      : null;
+
+    const reason =
+      options.getString("reason") || "No reason provided";
+
     switch (commandName) {
 
-      // ==========================================
       // HELP
-      // ==========================================
-
       case "help": {
         const helpEmbed = new EmbedBuilder()
           .setColor(0xE50914)
@@ -147,10 +152,7 @@ Explore the commands available to you.
         });
       }
 
-      // ==========================================
       // INFORMATION
-      // ==========================================
-
       case "ping":
         return sendEmbed(
           interaction,
@@ -188,9 +190,13 @@ Explore the commands available to you.
         const avatarEmbed = createEmbed(
           "🖼️ User Avatar",
           `Avatar of **${memberUser.username}**`
-        ).setImage(memberUser.displayAvatarURL({ size: 1024 }));
+        ).setImage(
+          memberUser.displayAvatarURL({ size: 1024 })
+        );
 
-        return interaction.reply({ embeds: [avatarEmbed] });
+        return interaction.reply({
+          embeds: [avatarEmbed]
+        });
       }
 
       case "botinfo":
@@ -200,10 +206,7 @@ Explore the commands available to you.
           `Discord.js version: **${version}**`
         );
 
-      // ==========================================
       // IMAGE LINK BUILDER
-      // ==========================================
-
       case "imagelink": {
         const subcommand = options.getSubcommand();
 
@@ -258,40 +261,78 @@ Explore the commands available to you.
         });
       }
 
-      // ==========================================
       // MODERATION
-      // ==========================================
-
       case "ban":
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
+
         await target.ban({ reason });
-        return sendEmbed(interaction, "🔨 Member Banned", `**${user.tag}** was banned.\nReason: ${reason}`);
+
+        return sendEmbed(
+          interaction,
+          "🔨 Member Banned",
+          `**${user.tag}** was banned.\nReason: ${reason}`
+        );
 
       case "unban": {
         const userId = options.getString("userid");
+
         await guild.members.unban(userId, reason);
-        return sendEmbed(interaction, "✅ User Unbanned", `User \`${userId}\` was unbanned.`);
+
+        return sendEmbed(
+          interaction,
+          "✅ User Unbanned",
+          `User \`${userId}\` was unbanned.`
+        );
       }
 
       case "kick":
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
+
         await target.kick(reason);
-        return sendEmbed(interaction, "👢 Member Kicked", `**${user.tag}** was kicked.\nReason: ${reason}`);
+
+        return sendEmbed(
+          interaction,
+          "👢 Member Kicked",
+          `**${user.tag}** was kicked.\nReason: ${reason}`
+        );
 
       case "timeout": {
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
+
         const minutes = options.getInteger("minutes");
+
         await target.timeout(minutes * 60000, reason);
-        return sendEmbed(interaction, "⏳ Member Timed Out", `**${user.tag}** was timed out for **${minutes} minutes**.`);
+
+        return sendEmbed(
+          interaction,
+          "⏳ Member Timed Out",
+          `**${user.tag}** was timed out for **${minutes} minutes**.`
+        );
       }
 
       case "untimeout":
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
+
         await target.timeout(null, reason);
-        return sendEmbed(interaction, "✅ Timeout Removed", `Timeout removed from **${user.tag}**.`);
+
+        return sendEmbed(
+          interaction,
+          "✅ Timeout Removed",
+          `Timeout removed from **${user.tag}**.`
+        );
 
       case "warn": {
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
 
         const key = `${guild.id}:${user.id}`;
         const list = warnings.get(key) || [];
@@ -311,7 +352,9 @@ Explore the commands available to you.
       }
 
       case "warnings": {
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
 
         const list = warnings.get(`${guild.id}:${user.id}`) || [];
 
@@ -321,12 +364,21 @@ Explore the commands available to you.
             ).join("\n")
           : "No warnings found.";
 
-        return sendEmbed(interaction, "⚠️ Warning History", description, true);
+        return sendEmbed(
+          interaction,
+          "⚠️ Warning History",
+          description,
+          true
+        );
       }
 
       case "clear": {
         const amount = options.getInteger("amount");
-        const deleted = await interaction.channel.bulkDelete(amount, true);
+
+        const deleted = await interaction.channel.bulkDelete(
+          amount,
+          true
+        );
 
         return sendEmbed(
           interaction,
@@ -363,7 +415,10 @@ Explore the commands available to you.
           message => message.author.id === user.id
         );
 
-        const deleted = await interaction.channel.bulkDelete(userMessages, true);
+        const deleted = await interaction.channel.bulkDelete(
+          userMessages,
+          true
+        );
 
         return sendEmbed(
           interaction,
@@ -373,26 +428,35 @@ Explore the commands available to you.
         );
       }
 
-      // ==========================================
       // CHANNEL MANAGEMENT
-      // ==========================================
-
       case "lock":
-        await interaction.channel.permissionOverwrites.edit(guild.roles.everyone, {
-          SendMessages: false
-        });
+        await interaction.channel.permissionOverwrites.edit(
+          guild.roles.everyone,
+          { SendMessages: false }
+        );
 
-        return sendEmbed(interaction, "🔒 Channel Locked", "This channel has been locked.");
+        return sendEmbed(
+          interaction,
+          "🔒 Channel Locked",
+          "This channel has been locked."
+        );
 
       case "unlock":
-        await interaction.channel.permissionOverwrites.edit(guild.roles.everyone, {
-          SendMessages: null
-        });
+        await interaction.channel.permissionOverwrites.edit(
+          guild.roles.everyone,
+          { SendMessages: null }
+        );
 
-        return sendEmbed(interaction, "🔓 Channel Unlocked", "This channel has been unlocked.");
+        return sendEmbed(
+          interaction,
+          "🔓 Channel Unlocked",
+          "This channel has been unlocked."
+        );
 
       case "nick": {
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
 
         const nickname = options.getString("nickname");
 
@@ -406,7 +470,9 @@ Explore the commands available to you.
       }
 
       case "roleadd": {
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
 
         const role = options.getRole("role");
 
@@ -420,7 +486,9 @@ Explore the commands available to you.
       }
 
       case "roleremove": {
-        if (!target) return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        if (!target) {
+          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+        }
 
         const role = options.getRole("role");
 
@@ -441,7 +509,12 @@ Explore the commands available to you.
           allowedMentions: { parse: [] }
         });
 
-        return sendEmbed(interaction, "✅ Message Sent", "Your message was sent.", true);
+        return sendEmbed(
+          interaction,
+          "✅ Message Sent",
+          "Your message was sent.",
+          true
+        );
       }
 
       case "announce": {
@@ -451,7 +524,12 @@ Explore the commands available to you.
           embeds: [createEmbed("📢 Announcement", message)]
         });
 
-        return sendEmbed(interaction, "✅ Announcement Sent", "Your announcement was posted.", true);
+        return sendEmbed(
+          interaction,
+          "✅ Announcement Sent",
+          "Your announcement was posted.",
+          true
+        );
       }
 
       case "poll": {
@@ -467,18 +545,25 @@ Explore the commands available to you.
         await pollMessage.react("👍");
         await pollMessage.react("👎");
 
-        return sendEmbed(interaction, "✅ Poll Created", "Your poll is live.", true);
+        return sendEmbed(
+          interaction,
+          "✅ Poll Created",
+          "Your poll is live.",
+          true
+        );
       }
 
-      // ==========================================
       // CUSTOM EMBED BUILDER
-      // ==========================================
-
       case "embed": {
         const subcommand = options.getSubcommand();
 
         if (subcommand !== "builder") {
-          return sendEmbed(interaction, "❌ Error", "Unknown embed builder option.", true);
+          return sendEmbed(
+            interaction,
+            "❌ Error",
+            "Unknown embed builder option.",
+            true
+          );
         }
 
         const message = options.getString("message");
@@ -489,19 +574,39 @@ Explore the commands available to you.
         const thumbnailLink = options.getString("thumbnail_link");
 
         if (image && !validImageUrl(image)) {
-          return sendEmbed(interaction, "❌ Invalid URL", "The main image must be a valid HTTP or HTTPS URL.", true);
+          return sendEmbed(
+            interaction,
+            "❌ Invalid URL",
+            "The main image must be a valid HTTP or HTTPS URL.",
+            true
+          );
         }
 
         if (footerLink && !validImageUrl(footerLink)) {
-          return sendEmbed(interaction, "❌ Invalid URL", "The footer icon must be a valid HTTP or HTTPS URL.", true);
+          return sendEmbed(
+            interaction,
+            "❌ Invalid URL",
+            "The footer icon must be a valid HTTP or HTTPS URL.",
+            true
+          );
         }
 
         if (logoLink && !validImageUrl(logoLink)) {
-          return sendEmbed(interaction, "❌ Invalid URL", "The logo must be a valid HTTP or HTTPS URL.", true);
+          return sendEmbed(
+            interaction,
+            "❌ Invalid URL",
+            "The logo must be a valid HTTP or HTTPS URL.",
+            true
+          );
         }
 
         if (thumbnailLink && !validImageUrl(thumbnailLink)) {
-          return sendEmbed(interaction, "❌ Invalid URL", "The thumbnail must be a valid HTTP or HTTPS URL.", true);
+          return sendEmbed(
+            interaction,
+            "❌ Invalid URL",
+            "The thumbnail must be a valid HTTP or HTTPS URL.",
+            true
+          );
         }
 
         const embed = new EmbedBuilder()
@@ -530,7 +635,9 @@ Explore the commands available to you.
           });
         }
 
-        await interaction.channel.send({ embeds: [embed] });
+        await interaction.channel.send({
+          embeds: [embed]
+        });
 
         return sendEmbed(
           interaction,
@@ -540,20 +647,18 @@ Explore the commands available to you.
         );
       }
 
-      // ==========================================
       // REPORTING & SECURITY
-      // ==========================================
-
       case "report": {
         const reportUser = options.getUser("user");
         const reportReason = options.getString("reason");
-
         const owner = interaction.client.application.owner;
 
         if (owner) {
           await owner.send(
             `Report in ${guild.name}: ${reportUser.tag} — ${reportReason}`
-          ).catch(() => {});
+          ).catch(error => {
+            console.error("[REPORT OWNER DM FAILED]", error);
+          });
         }
 
         return sendEmbed(
@@ -595,10 +700,7 @@ Explore the commands available to you.
           true
         );
 
-      // ==========================================
       // LEVELING
-      // ==========================================
-
       case "rank": {
         const memberUser = user || interaction.user;
         const amount = getUserXP(guild.id, memberUser.id);
@@ -672,10 +774,7 @@ Explore the commands available to you.
         );
       }
 
-      // ==========================================
       // CONFIGURATION PLACEHOLDERS
-      // ==========================================
-
       case "welcome":
       case "goodbye":
       case "logchannel":
@@ -695,24 +794,11 @@ Explore the commands available to you.
         );
     }
   } catch (error) {
-    console.error(`Command error (${commandName}):`, error);
+    console.error(`[HANDLER ERROR] /${commandName}`, error);
 
-    const errorEmbed = createEmbed(
-      "❌ Command Error",
-      "Something went wrong while running this command."
-    );
-
-    if (interaction.replied || interaction.deferred) {
-      return interaction.followUp({
-        embeds: [errorEmbed],
-        ephemeral: true
-      }).catch(() => {});
-    }
-
-    return interaction.reply({
-      embeds: [errorEmbed],
-      ephemeral: true
-    }).catch(() => {});
+    // Do not swallow the error.
+    // index.js will log it and attempt a fallback response.
+    throw error;
   }
 }
 
@@ -732,10 +818,12 @@ async function handleMessage(message) {
   spam.set(key, recent);
 
   if (recent.length >= 5) {
-    message.member.timeout(
+    await message.member.timeout(
       60000,
       "Automatic anti-spam protection"
-    ).catch(() => {});
+    ).catch(error => {
+      console.error("[ANTI-SPAM TIMEOUT ERROR]", error);
+    });
 
     spam.set(key, []);
 
@@ -746,7 +834,9 @@ async function handleMessage(message) {
           `${message.author}, please stop spamming.`
         )
       ]
-    }).catch(() => {});
+    }).catch(error => {
+      console.error("[ANTI-SPAM MESSAGE ERROR]", error);
+    });
   }
 }
 
