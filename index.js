@@ -49,6 +49,23 @@ const client = new Client({
   ]
 });
 
+// Discord diagnostics
+client.on("error", error => {
+  console.error("[DISCORD CLIENT ERROR]", error);
+});
+
+client.on("shardError", error => {
+  console.error("[DISCORD SHARD ERROR]", error);
+});
+
+client.on("shardDisconnect", (event, shardId) => {
+  console.error("[DISCORD DISCONNECTED]", shardId, event.code);
+});
+
+client.on("shardReconnecting", shardId => {
+  console.log("[DISCORD RECONNECTING]", shardId);
+});
+
 // Set up systems
 setupVerification(client);
 setupTickets(client);
@@ -225,7 +242,6 @@ client.on("interactionCreate", async interaction => {
 
   console.log(`[COMMAND START] /${commandName}`);
 
-  // Verification commands are handled by verification.js
   if (
     commandName === "accept" ||
     commandName === "decline"
@@ -378,9 +394,9 @@ async function startBot() {
 
     console.log("Attempting Discord login...");
 
-await client.login(process.env.DISCORD_TOKEN);
+    await client.login(process.env.DISCORD_TOKEN);
 
-console.log("Discord login successful.");
+    console.log("Discord login successful.");
   } catch (error) {
     console.error("REDEX OFFICIAL STARTUP FAILED:", error);
     process.exitCode = 1;
