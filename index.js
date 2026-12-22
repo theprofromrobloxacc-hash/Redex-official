@@ -319,7 +319,7 @@ client.on("messageCreate", async message => {
     content: prompt
   });
 
-  while (history.length > 6) {
+  while (history.length > 2) {
     history.shift();
   }
 
@@ -333,7 +333,7 @@ client.on("messageCreate", async message => {
       content: answer
     });
 
-    while (history.length > 6) {
+    while (history.length > 2) {
       history.shift();
     }
 
