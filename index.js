@@ -272,6 +272,8 @@ client.on("interactionCreate", async interaction => {
 
 // Messages, leveling and AI
 client.on("messageCreate", async message => {
+  console.log("[MESSAGE RECEIVED]", message.channel.id);
+
   if (message.author.bot || !message.guild) return;
 
   try {
