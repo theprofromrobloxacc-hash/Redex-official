@@ -374,7 +374,11 @@ async function startBot() {
       throw new Error("DISCORD_TOKEN is missing.");
     }
 
-    await client.login(process.env.DISCORD_TOKEN);
+    console.log("Attempting Discord login...");
+
+await client.login(process.env.DISCORD_TOKEN);
+
+console.log("Discord login successful.");
   } catch (error) {
     console.error("REDEX OFFICIAL STARTUP FAILED:", error);
     process.exitCode = 1;
