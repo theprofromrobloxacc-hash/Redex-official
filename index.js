@@ -242,6 +242,7 @@ client.on("interactionCreate", async interaction => {
 
   console.log(`[COMMAND START] /${commandName}`);
 
+  // Verification handles these commands itself
   if (
     commandName === "accept" ||
     commandName === "decline"
@@ -261,22 +262,27 @@ client.on("interactionCreate", async interaction => {
     });
 
     if (!interaction.replied && !interaction.deferred) {
-      console.error(
-        `[COMMAND NO RESPONSE] /${commandName}`
-      );
+      console.error(`[COMMAND NO RESPONSE] /${commandName}`);
     }
   } catch (error) {
     console.error(`[COMMAND FAILURE] /${commandName}`, error);
 
     try {
-      if (interaction.replied || interaction.deferred) {
+      const errorMessage = {
+        content: "Something went wrong while running that command.",
+        allowedMentions: { parse: [] }
+      };
+
+      if (interaction.deferred) {
+        await interaction.editReply(errorMessage);
+      } else if (interaction.replied) {
         await interaction.followUp({
-          content: "Something went wrong while running that command.",
+          ...errorMessage,
           ephemeral: true
         });
       } else {
         await interaction.reply({
-          content: "Something went wrong while running that command.",
+          ...errorMessage,
           ephemeral: true
         });
       }
