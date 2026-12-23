@@ -54,6 +54,10 @@ client.on("error", error => {
   console.error("[DISCORD CLIENT ERROR]", error);
 });
 
+client.on("warn", warning => {
+  console.warn("[DISCORD WARNING]", warning);
+});
+
 client.on("shardError", error => {
   console.error("[DISCORD SHARD ERROR]", error);
 });
@@ -64,6 +68,10 @@ client.on("shardDisconnect", (event, shardId) => {
 
 client.on("shardReconnecting", shardId => {
   console.log("[DISCORD RECONNECTING]", shardId);
+});
+
+client.on("shardReady", shardId => {
+  console.log("[DISCORD GATEWAY READY]", shardId);
 });
 
 // Set up systems
@@ -134,7 +142,7 @@ async function askGroq(history) {
 
 // Register commands when ready
 client.once("ready", async () => {
-  console.log(`Logged in as ${client.user.tag}`);
+  console.log(`[DISCORD READY] Logged in as ${client.user.tag}`);
   console.log("Redex Official is online!");
 
   try {
@@ -225,7 +233,7 @@ client.on("guildMemberRemove", async member => {
   }
 });
 
-// Slash commands with diagnostics
+// Slash commands
 client.on("interactionCreate", async interaction => {
   console.log("[INTERACTION RECEIVED]", {
     id: interaction.id,
@@ -242,7 +250,6 @@ client.on("interactionCreate", async interaction => {
 
   console.log(`[COMMAND START] /${commandName}`);
 
-  // Verification handles these commands itself
   if (
     commandName === "accept" ||
     commandName === "decline"
@@ -398,13 +405,23 @@ async function startBot() {
       throw new Error("DISCORD_TOKEN is missing.");
     }
 
-    console.log("Attempting Discord login...");
+    console.log("[DISCORD LOGIN] Starting connection...");
+
+    const loginTimeout = setTimeout(() => {
+      console.error(
+        "[DISCORD LOGIN TIMEOUT] Discord did not finish connecting within 30 seconds."
+      );
+    }, 30000);
+
+    loginTimeout.unref();
 
     await client.login(process.env.DISCORD_TOKEN);
 
-    console.log("Discord login successful.");
+    clearTimeout(loginTimeout);
+
+    console.log("[DISCORD LOGIN SUCCESS] Discord login completed.");
   } catch (error) {
-    console.error("REDEX OFFICIAL STARTUP FAILED:", error);
+    console.error("[DISCORD LOGIN FAILED]", error);
     process.exitCode = 1;
   }
 }
