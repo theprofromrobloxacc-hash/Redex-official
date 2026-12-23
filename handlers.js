@@ -28,9 +28,35 @@ function createEmbed(title, description) {
     .setTimestamp();
 }
 
+// Commands whose responses should be private
+const PRIVATE_COMMANDS = new Set([
+  "help",
+  "warnings",
+  "clear",
+  "say",
+  "announce",
+  "poll",
+  "embed",
+  "report",
+  "feedback",
+  "antispam",
+  "antiinvite",
+  "welcome",
+  "goodbye",
+  "logchannel"
+]);
+
 async function sendEmbed(interaction, title, description, ephemeral = false) {
+  const embed = createEmbed(title, description);
+
+  if (interaction.deferred || interaction.replied) {
+    return interaction.editReply({
+      embeds: [embed]
+    });
+  }
+
   return interaction.reply({
-    embeds: [createEmbed(title, description)],
+    embeds: [embed],
     ephemeral
   });
 }
@@ -53,8 +79,14 @@ async function handleCommand(interaction) {
   try {
     console.log(`[HANDLER START] /${commandName}`);
 
+    // Acknowledge immediately to prevent Discord timeouts.
+    await interaction.deferReply({
+      ephemeral: PRIVATE_COMMANDS.has(commandName)
+    });
+
     const user = options.getUser("user");
 
+    // Only fetch a target when a command actually needs one.
     const target = user && guild
       ? await guild.members.fetch(user.id).catch(error => {
           console.error("[MEMBER FETCH ERROR]", error);
@@ -146,9 +178,8 @@ Explore the commands available to you.
           })
           .setTimestamp();
 
-        return interaction.reply({
-          embeds: [helpEmbed],
-          ephemeral: true
+        return interaction.editReply({
+          embeds: [helpEmbed]
         });
       }
 
@@ -194,7 +225,7 @@ Explore the commands available to you.
           memberUser.displayAvatarURL({ size: 1024 })
         );
 
-        return interaction.reply({
+        return interaction.editReply({
           embeds: [avatarEmbed]
         });
       }
@@ -214,8 +245,7 @@ Explore the commands available to you.
           return sendEmbed(
             interaction,
             "❌ Error",
-            "Unknown image link builder option.",
-            true
+            "Unknown image link builder option."
           );
         }
 
@@ -225,8 +255,7 @@ Explore the commands available to you.
           return sendEmbed(
             interaction,
             "❌ Missing Image",
-            "Please upload an image.",
-            true
+            "Please upload an image."
           );
         }
 
@@ -238,8 +267,7 @@ Explore the commands available to you.
           return sendEmbed(
             interaction,
             "❌ Invalid Image",
-            "Please upload a valid image file.",
-            true
+            "Please upload a valid image file."
           );
         }
 
@@ -255,7 +283,7 @@ Explore the commands available to you.
           })
           .setTimestamp();
 
-        return interaction.reply({
+        return interaction.editReply({
           content: image.url,
           embeds: [imageEmbed]
         });
@@ -264,7 +292,7 @@ Explore the commands available to you.
       // MODERATION
       case "ban":
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         await target.ban({ reason });
@@ -289,7 +317,7 @@ Explore the commands available to you.
 
       case "kick":
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         await target.kick(reason);
@@ -302,7 +330,7 @@ Explore the commands available to you.
 
       case "timeout": {
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         const minutes = options.getInteger("minutes");
@@ -318,7 +346,7 @@ Explore the commands available to you.
 
       case "untimeout":
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         await target.timeout(null, reason);
@@ -331,7 +359,7 @@ Explore the commands available to you.
 
       case "warn": {
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         const key = `${guild.id}:${user.id}`;
@@ -353,7 +381,7 @@ Explore the commands available to you.
 
       case "warnings": {
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         const list = warnings.get(`${guild.id}:${user.id}`) || [];
@@ -367,8 +395,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "⚠️ Warning History",
-          description,
-          true
+          description
         );
       }
 
@@ -383,8 +410,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "🧹 Messages Cleared",
-          `Deleted **${deleted.size}** messages.`,
-          true
+          `Deleted **${deleted.size}** messages.`
         );
       }
 
@@ -404,7 +430,7 @@ Explore the commands available to you.
         const amount = options.getInteger("amount");
 
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         const messages = await interaction.channel.messages.fetch({
@@ -423,8 +449,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "🧹 User Messages Purged",
-          `Deleted **${deleted.size}** messages from **${user.tag}**.`,
-          true
+          `Deleted **${deleted.size}** messages from **${user.tag}**.`
         );
       }
 
@@ -455,7 +480,7 @@ Explore the commands available to you.
 
       case "nick": {
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         const nickname = options.getString("nickname");
@@ -471,7 +496,7 @@ Explore the commands available to you.
 
       case "roleadd": {
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         const role = options.getRole("role");
@@ -487,7 +512,7 @@ Explore the commands available to you.
 
       case "roleremove": {
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         const role = options.getRole("role");
@@ -512,8 +537,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "✅ Message Sent",
-          "Your message was sent.",
-          true
+          "Your message was sent."
         );
       }
 
@@ -527,8 +551,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "✅ Announcement Sent",
-          "Your announcement was posted.",
-          true
+          "Your announcement was posted."
         );
       }
 
@@ -548,8 +571,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "✅ Poll Created",
-          "Your poll is live.",
-          true
+          "Your poll is live."
         );
       }
 
@@ -561,8 +583,7 @@ Explore the commands available to you.
           return sendEmbed(
             interaction,
             "❌ Error",
-            "Unknown embed builder option.",
-            true
+            "Unknown embed builder option."
           );
         }
 
@@ -577,8 +598,7 @@ Explore the commands available to you.
           return sendEmbed(
             interaction,
             "❌ Invalid URL",
-            "The main image must be a valid HTTP or HTTPS URL.",
-            true
+            "The main image must be a valid HTTP or HTTPS URL."
           );
         }
 
@@ -586,8 +606,7 @@ Explore the commands available to you.
           return sendEmbed(
             interaction,
             "❌ Invalid URL",
-            "The footer icon must be a valid HTTP or HTTPS URL.",
-            true
+            "The footer icon must be a valid HTTP or HTTPS URL."
           );
         }
 
@@ -595,8 +614,7 @@ Explore the commands available to you.
           return sendEmbed(
             interaction,
             "❌ Invalid URL",
-            "The logo must be a valid HTTP or HTTPS URL.",
-            true
+            "The logo must be a valid HTTP or HTTPS URL."
           );
         }
 
@@ -604,8 +622,7 @@ Explore the commands available to you.
           return sendEmbed(
             interaction,
             "❌ Invalid URL",
-            "The thumbnail must be a valid HTTP or HTTPS URL.",
-            true
+            "The thumbnail must be a valid HTTP or HTTPS URL."
           );
         }
 
@@ -642,8 +659,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "✅ Embed Created",
-          "Your custom embed has been posted.",
-          true
+          "Your custom embed has been posted."
         );
       }
 
@@ -664,8 +680,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "📩 Report Submitted",
-          "Thank you for your report.",
-          true
+          "Thank you for your report."
         );
       }
 
@@ -687,8 +702,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "💬 Feedback",
-          "Thanks for your feedback!",
-          true
+          "Thanks for your feedback!"
         );
 
       case "antispam":
@@ -696,8 +710,7 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "⚙️ Setting Not Available",
-          "This setting is not dynamically configurable yet.",
-          true
+          "This setting is not dynamically configurable yet."
         );
 
       // LEVELING
@@ -748,7 +761,7 @@ Explore the commands available to you.
         const level = options.getInteger("level");
 
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         await setUserLevel(guild.id, user.id, level);
@@ -762,7 +775,7 @@ Explore the commands available to you.
 
       case "resetxp": {
         if (!target) {
-          return sendEmbed(interaction, "❌ Error", "Member not found.", true);
+          return sendEmbed(interaction, "❌ Error", "Member not found.");
         }
 
         await resetUserXP(guild.id, user.id);
@@ -781,23 +794,21 @@ Explore the commands available to you.
         return sendEmbed(
           interaction,
           "⚙️ Configuration",
-          "This command is registered, but channel configuration still needs to be connected.",
-          true
+          "This command is registered, but channel configuration still needs to be connected."
         );
 
       default:
         return sendEmbed(
           interaction,
           "🚧 Not Connected Yet",
-          "This command has not been connected yet.",
-          true
+          "This command has not been connected yet."
         );
     }
+
   } catch (error) {
     console.error(`[HANDLER ERROR] /${commandName}`, error);
 
-    // Do not swallow the error.
-    // index.js will log it and attempt a fallback response.
+    // Let index.js handle the fallback response.
     throw error;
   }
 }
