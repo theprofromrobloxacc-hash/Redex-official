@@ -17,6 +17,9 @@ const {
 const warnings = new Map();
 const spam = new Map();
 
+// Spam channel: no XP and no anti-spam.
+const SPAM_CHANNEL_ID = "1550451540807127120";
+
 function createEmbed(title, description) {
   return new EmbedBuilder()
     .setColor(0xE50914)
@@ -830,6 +833,12 @@ Explore the commands available to you.
 async function handleMessage(message) {
   if (!message.guild || message.author.bot) return;
 
+  // Exclude the spam channel from BOTH XP and anti-spam.
+  if (message.channel.id === SPAM_CHANNEL_ID) {
+    return;
+  }
+
+  // Award XP in all other channels.
   await awardXP(message);
 
   const key = `${message.guild.id}:${message.author.id}`;
@@ -842,7 +851,10 @@ async function handleMessage(message) {
   recent.push(now);
   spam.set(key, recent);
 
+  // Five messages within five seconds triggers a timeout.
   if (recent.length >= 5) {
+    if (!message.member) return;
+
     await message.member.timeout(
       60000,
       "Automatic anti-spam protection"
