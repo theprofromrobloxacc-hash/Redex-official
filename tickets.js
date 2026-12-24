@@ -35,9 +35,7 @@ function createPanel(type) {
         ? "Need urgent assistance? Create an SOS ticket and explain what help you need.\n\nOur support team will be notified."
         : "Need help or have an issue?\n\nCreate a ticket and our support team will assist you as soon as possible."
     )
-    .setFooter({
-      text: "Redex Official • Support System"
-    })
+    .setFooter({ text: "Redex Official • Support System" })
     .setTimestamp();
 
   const button = new ButtonBuilder()
@@ -79,7 +77,6 @@ async function deployPanel(client, type) {
   }
 
   await channel.send(createPanel(type));
-
   console.log(`[TICKETS] ${type} panel created.`);
 }
 
@@ -87,10 +84,7 @@ async function createTicket(interaction, type, title, response) {
   const guild = interaction.guild;
 
   if (!guild) {
-    return interaction.reply({
-      content: "Tickets can only be created inside a server.",
-      ephemeral: true
-    });
+    throw new Error("Tickets can only be created inside a server.");
   }
 
   const isSOS = type === "sos";
@@ -138,6 +132,7 @@ async function createTicket(interaction, type, title, response) {
     }))
   ];
 
+  // Create the channel first.
   const ticketChannel = await guild.channels.create({
     name: channelName,
     type: ChannelType.GuildText,
@@ -145,45 +140,55 @@ async function createTicket(interaction, type, title, response) {
     permissionOverwrites
   });
 
-  const staffMentions = ROLE_IDS.map(id => `<@&${id}>`).join(" ");
+  console.log(`[TICKETS] Channel created: ${ticketChannel.id}`);
 
-  const embed = new EmbedBuilder()
-    .setColor(isSOS ? 0xFF3333 : 0xE50914)
-    .setTitle(isSOS ? "🆘 SOS SUPPORT REQUEST" : "🎫 SUPPORT TICKET")
-    .setDescription(
-      `**Created by:** ${interaction.user}\n\n` +
-      `**Title:** ${title}\n\n` +
-      `**${isSOS ? "Help response" : "Response"}:**\n${response}`
-    )
-    .setFooter({
-      text: "Redex Official • Support System"
-    })
-    .setTimestamp();
+  // The ticket exists now. Never report creation failure after this point.
+  try {
+    const staffMentions = ROLE_IDS.map(id => `<@&${id}>`).join(" ");
 
-  const closeButton = new ButtonBuilder()
-    .setCustomId("ticket_close")
-    .setLabel("Close Ticket")
-    .setEmoji("🔒")
-    .setStyle(ButtonStyle.Danger);
+    const embed = new EmbedBuilder()
+      .setColor(isSOS ? 0xFF3333 : 0xE50914)
+      .setTitle(isSOS ? "🆘 SOS SUPPORT REQUEST" : "🎫 SUPPORT TICKET")
+      .setDescription(
+        `**Created by:** ${interaction.user}\n\n` +
+        `**Title:** ${title}\n\n` +
+        `**${isSOS ? "Help response" : "Response"}:**\n${response}`
+      )
+      .setFooter({ text: "Redex Official • Support System" })
+      .setTimestamp();
 
-  await ticketChannel.send({
-    content: `${interaction.user} ${staffMentions}`,
-    embeds: [embed],
-    components: [
-      new ActionRowBuilder().addComponents(closeButton)
-    ],
-    allowedMentions: {
-      users: [interaction.user.id],
-      roles: ROLE_IDS
-    }
+    const closeButton = new ButtonBuilder()
+      .setCustomId("ticket_close")
+      .setLabel("Close Ticket")
+      .setEmoji("🔒")
+      .setStyle(ButtonStyle.Danger);
+
+    await ticketChannel.send({
+      content: `${interaction.user} ${staffMentions}`,
+      embeds: [embed],
+      components: [
+        new ActionRowBuilder().addComponents(closeButton)
+      ],
+      allowedMentions: {
+        users: [interaction.user.id],
+        roles: ROLE_IDS
+      }
+    });
+  } catch (error) {
+    console.error(
+      "[TICKETS] Channel exists, but ticket message failed:",
+      error
+    );
+  }
+
+  // Use editReply because the modal was already deferred.
+  await interaction.editReply({
+    content: `Your ticket has been created: ${ticketChannel}`
   });
 
-  await interaction.reply({
-    content: `Your ticket has been created: ${ticketChannel}`,
-    ephemeral: true
-  });
-
-  console.log(`[TICKETS] ${type} ticket created by ${interaction.user.tag}`);
+  console.log(
+    `[TICKETS] ${type} ticket created by ${interaction.user.tag}`
+  );
 }
 
 async function handleTicketInteraction(interaction) {
@@ -241,11 +246,14 @@ async function handleTicketInteraction(interaction) {
       const ownerMatch = topic.match(/Ticket owner: (\d+)/);
       const ownerId = ownerMatch?.[1];
 
-      const isOwner = interaction.user.id === ownerId;
-
+      const memberRoles = interaction.member?.roles;
       const isStaff = ROLE_IDS.some(roleId =>
-        interaction.member.roles?.cache?.has(roleId)
+        Array.isArray(memberRoles)
+          ? memberRoles.includes(roleId)
+          : memberRoles?.cache?.has(roleId)
       );
+
+      const isOwner = interaction.user.id === ownerId;
 
       if (!isOwner && !isStaff) {
         return interaction.reply({
@@ -259,7 +267,9 @@ async function handleTicketInteraction(interaction) {
         ephemeral: true
       });
 
-      console.log(`[TICKETS] Ticket ${channel.id} closed by ${interaction.user.tag}`);
+      console.log(
+        `[TICKETS] Ticket ${channel.id} closed by ${interaction.user.tag}`
+      );
 
       await channel.delete(
         `Ticket closed by ${interaction.user.tag}`
@@ -293,15 +303,13 @@ async function handleTicketInteraction(interaction) {
     } catch (error) {
       console.error("[TICKETS] Ticket creation failed:", error);
 
-      const reply = {
-        content: "Sorry, I couldn't create your ticket. Please contact staff.",
-        ephemeral: true
-      };
-
-      if (interaction.deferred || interaction.replied) {
-        await interaction.editReply(reply).catch(console.error);
-      } else {
-        await interaction.reply(reply).catch(console.error);
+      // Only show failure when channel creation itself failed.
+      if (interaction.deferred && !interaction.replied) {
+        await interaction.editReply({
+          content: "Sorry, I couldn't create your ticket. Please contact staff."
+        }).catch(replyError => {
+          console.error("[TICKETS] Failure reply failed:", replyError);
+        });
       }
     }
   }
