@@ -40,10 +40,6 @@ const client = new Client({
 });
 
 // Diagnostics
-client.on("debug", message => {
-  console.log("[DISCORD DEBUG]", message);
-});
-
 client.on("error", error => {
   console.error("[DISCORD ERROR]", error);
 });
@@ -396,15 +392,6 @@ async function startBot() {
       throw new Error("DISCORD_TOKEN is missing.");
     }
 
-    console.log("[GATEWAY TEST] Checking Discord gateway...");
-
-try {
-  const response = await fetch("https://discord.com/api/v10/gateway");
-  console.log("[GATEWAY TEST] HTTP:", response.status);
-  console.log("[GATEWAY TEST] Response:", await response.text());
-} catch (error) {
-  console.error("[GATEWAY TEST FAILED]", error);
-}
     console.log("[DISCORD LOGIN] Connecting...");
 
     await client.login(process.env.DISCORD_TOKEN);
@@ -412,7 +399,6 @@ try {
     console.log("[DISCORD LOGIN] Login completed.");
   } catch (error) {
     console.error("[STARTUP FAILED]", error);
-    process.exitCode = 1;
   }
 }
 
