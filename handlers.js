@@ -452,55 +452,67 @@ Explore the commands available to you.
 
       // CHANNEL MANAGEMENT
       case "lock": {
-        const verifiedRole = guild.roles.cache.get("1578981294250008596");
-
-        await interaction.channel.permissionOverwrites.edit(
-          guild.roles.everyone,
-          {
-            SendMessages: false
-          }
-        );
-
-        if (verifiedRole) {
+        try {
           await interaction.channel.permissionOverwrites.edit(
-            verifiedRole,
-            {
-              SendMessages: false
-            }
+            guild.roles.everyone,
+            { SendMessages: false }
+          );
+
+          const verifiedRole = guild.roles.cache.get("1578981294250008596");
+
+          if (verifiedRole) {
+            await interaction.channel.permissionOverwrites.edit(
+              verifiedRole,
+              { SendMessages: false }
+            );
+          }
+
+          return sendEmbed(
+            interaction,
+            "🔒 Channel Locked",
+            "Regular members, including verified members, can no longer chat here."
+          );
+        } catch (error) {
+          console.error("[LOCK ERROR]", error);
+
+          return sendEmbed(
+            interaction,
+            "❌ Lock Failed",
+            "I couldn't lock this channel. Check my Manage Channels permission and role hierarchy."
           );
         }
-
-        return sendEmbed(
-          interaction,
-          "🔒 Channel Locked",
-          "Regular members, including verified members, can no longer chat here. Staff permissions are preserved."
-        );
       }
 
       case "unlock": {
-        const verifiedRole = guild.roles.cache.get("1578981294250008596");
-
-        await interaction.channel.permissionOverwrites.edit(
-          guild.roles.everyone,
-          {
-            SendMessages: null
-          }
-        );
-
-        if (verifiedRole) {
+        try {
           await interaction.channel.permissionOverwrites.edit(
-            verifiedRole,
-            {
-              SendMessages: null
-            }
+            guild.roles.everyone,
+            { SendMessages: null }
+          );
+
+          const verifiedRole = guild.roles.cache.get("1578981294250008596");
+
+          if (verifiedRole) {
+            await interaction.channel.permissionOverwrites.edit(
+              verifiedRole,
+              { SendMessages: null }
+            );
+          }
+
+          return sendEmbed(
+            interaction,
+            "🔓 Channel Unlocked",
+            "The normal messaging permissions have been restored."
+          );
+        } catch (error) {
+          console.error("[UNLOCK ERROR]", error);
+
+          return sendEmbed(
+            interaction,
+            "❌ Unlock Failed",
+            "I couldn't unlock this channel. Check my Manage Channels permission and role hierarchy."
           );
         }
-
-        return sendEmbed(
-          interaction,
-          "🔓 Channel Unlocked",
-          "The channel's normal messaging permissions have been restored."
-        );
       }
 
       case "nick": {
