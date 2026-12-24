@@ -398,30 +398,45 @@ process.once("SIGINT", () => shutdown("SIGINT"));
 async function startBot() {
   try {
     console.log("[STARTUP] Loading leveling data...");
-
     await initializeLeveling();
-
     console.log("[STARTUP] Leveling data initialized.");
 
-    if (!process.env.DISCORD_TOKEN) {
+    const token = process.env.DISCORD_TOKEN;
+
+    if (!token) {
       throw new Error("DISCORD_TOKEN is missing.");
     }
 
+    console.log("[DIAGNOSTIC] Testing Discord API...");
+
+    const response = await fetch(
+      "https://discord.com/api/v10/users/@me",
+      {
+        headers: {
+          Authorization: `Bot ${token}`
+        },
+        signal: AbortSignal.timeout(15000)
+      }
+    );
+
+    console.log("[DIAGNOSTIC] Discord API status:", response.status);
+
+    if (!response.ok) {
+      throw new Error(
+        `Discord API rejected the token. Status: ${response.status}`
+      );
+    }
+
+    const bot = await response.json();
+    console.log("[DIAGNOSTIC] Token valid for:", bot.username);
+
     console.log("[DISCORD LOGIN] Connecting...");
-
-    await Promise.race([
-  client.login(process.env.DISCORD_TOKEN),
-  new Promise((_, reject) =>
-    setTimeout(() => reject(new Error("Discord login timed out after 20 seconds")), 20000)
-  )
-]);
-
-console.log("[DISCORD LOGIN] Login completed.");
+    await client.login(token);
 
     console.log("[DISCORD LOGIN] Login completed.");
   } catch (error) {
-  console.error("[STARTUP FAILED]", error);
-  process.exit(1);
+    console.error("[STARTUP FAILED]", error);
+    process.exit(1);
   }
 }
 
