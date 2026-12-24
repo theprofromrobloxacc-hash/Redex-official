@@ -28,7 +28,6 @@ function createEmbed(title, description) {
     .setTimestamp();
 }
 
-// Commands whose responses should be private
 const PRIVATE_COMMANDS = new Set([
   "help",
   "warnings",
@@ -79,14 +78,12 @@ async function handleCommand(interaction) {
   try {
     console.log(`[HANDLER START] /${commandName}`);
 
-    // Acknowledge immediately to prevent Discord timeouts.
     await interaction.deferReply({
       ephemeral: PRIVATE_COMMANDS.has(commandName)
     });
 
     const user = options.getUser("user");
 
-    // Only fetch a target when a command actually needs one.
     const target = user && guild
       ? await guild.members.fetch(user.id).catch(error => {
           console.error("[MEMBER FETCH ERROR]", error);
@@ -454,29 +451,57 @@ Explore the commands available to you.
       }
 
       // CHANNEL MANAGEMENT
-      case "lock":
+      case "lock": {
+        const verifiedRole = guild.roles.cache.get("1578981294250008596");
+
         await interaction.channel.permissionOverwrites.edit(
           guild.roles.everyone,
-          { SendMessages: false }
+          {
+            SendMessages: false
+          }
         );
+
+        if (verifiedRole) {
+          await interaction.channel.permissionOverwrites.edit(
+            verifiedRole,
+            {
+              SendMessages: false
+            }
+          );
+        }
 
         return sendEmbed(
           interaction,
           "🔒 Channel Locked",
-          "This channel has been locked."
+          "Regular members, including verified members, can no longer chat here. Staff permissions are preserved."
         );
+      }
 
-      case "unlock":
+      case "unlock": {
+        const verifiedRole = guild.roles.cache.get("1578981294250008596");
+
         await interaction.channel.permissionOverwrites.edit(
           guild.roles.everyone,
-          { SendMessages: null }
+          {
+            SendMessages: null
+          }
         );
+
+        if (verifiedRole) {
+          await interaction.channel.permissionOverwrites.edit(
+            verifiedRole,
+            {
+              SendMessages: null
+            }
+          );
+        }
 
         return sendEmbed(
           interaction,
           "🔓 Channel Unlocked",
-          "This channel has been unlocked."
+          "The channel's normal messaging permissions have been restored."
         );
+      }
 
       case "nick": {
         if (!target) {
@@ -807,8 +832,6 @@ Explore the commands available to you.
 
   } catch (error) {
     console.error(`[HANDLER ERROR] /${commandName}`, error);
-
-    // Let index.js handle the fallback response.
     throw error;
   }
 }
