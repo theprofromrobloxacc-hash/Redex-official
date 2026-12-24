@@ -40,6 +40,10 @@ const client = new Client({
 });
 
 // Diagnostics
+client.on("debug", message => {
+  console.log("[DISCORD DEBUG]", message);
+});
+
 client.on("error", error => {
   console.error("[DISCORD ERROR]", error);
 });
