@@ -409,7 +409,14 @@ async function startBot() {
 
     console.log("[DISCORD LOGIN] Connecting...");
 
-    await client.login(process.env.DISCORD_TOKEN);
+    await Promise.race([
+  client.login(process.env.DISCORD_TOKEN),
+  new Promise((_, reject) =>
+    setTimeout(() => reject(new Error("Discord login timed out after 20 seconds")), 20000)
+  )
+]);
+
+console.log("[DISCORD LOGIN] Login completed.");
 
     console.log("[DISCORD LOGIN] Login completed.");
   } catch (error) {
