@@ -409,34 +409,49 @@ async function startBot() {
 
     console.log("[DIAGNOSTIC] Testing Discord API...");
 
-    const response = await fetch(
-      "https://discord.com/api/v10/users/@me",
-      {
-        headers: {
-          Authorization: `Bot ${token}`
-        },
-        signal: AbortSignal.timeout(15000)
-      }
-    );
+    let response;
 
-    console.log("[DIAGNOSTIC] Discord API status:", response.status);
+    while (true) {
+      response = await fetch(
+        "https://discord.com/api/v10/users/@me",
+        {
+          headers: {
+            Authorization: `Bot ${token}`
+          }
+        }
+      );
 
-    if (!response.ok) {
-      throw new Error(
-        `Discord API rejected the token. Status: ${response.status}`
+      if (response.status !== 429) break;
+
+      const data = await response.json();
+      const retryAfter = Number(
+        response.headers.get("retry-after") || data.retry_after || 60
+      );
+
+      console.log(
+        `[RATE LIMIT] Waiting ${retryAfter} seconds before retrying.`
+      );
+
+      await new Promise(resolve =>
+        setTimeout(resolve, retryAfter * 1000 + 1000)
       );
     }
 
-    const bot = await response.json();
-    console.log("[DIAGNOSTIC] Token valid for:", bot.username);
+    if (!response.ok) {
+      throw new Error(`Discord API returned ${response.status}`);
+    }
 
+    const bot = await response.json();
+
+    console.log("[DIAGNOSTIC] Token valid for:", bot.username);
     console.log("[DISCORD LOGIN] Connecting...");
+
     await client.login(token);
 
     console.log("[DISCORD LOGIN] Login completed.");
+
   } catch (error) {
     console.error("[STARTUP FAILED]", error);
-    process.exit(1);
   }
 }
 
