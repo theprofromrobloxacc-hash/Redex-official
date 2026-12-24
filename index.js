@@ -9,22 +9,12 @@ const express = require("express");
 const { handleCommand, handleMessage } = require("./handlers");
 const commands = require("./commands");
 const setupTickets = require("./tickets");
+const setupVerification = require("./verification");
 
 const {
   initializeLeveling,
   flushLeveling
 } = require("./leveling");
-
-// Verification system
-let setupVerification;
-
-try {
-  setupVerification = require("./verification");
-  console.log("Verification module loaded successfully.");
-} catch (error) {
-  console.error("VERIFICATION MODULE LOAD FAILED:", error);
-  throw error;
-}
 
 // Express server
 const app = express();
@@ -36,7 +26,7 @@ app.get("/", (req, res) => {
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Web server running on port ${PORT}`);
+  console.log(`[WEB] Server running on port ${PORT}`);
 });
 
 // Discord client
@@ -49,9 +39,9 @@ const client = new Client({
   ]
 });
 
-// Discord diagnostics
+// Diagnostics
 client.on("error", error => {
-  console.error("[DISCORD CLIENT ERROR]", error);
+  console.error("[DISCORD ERROR]", error);
 });
 
 client.on("warn", warning => {
@@ -59,24 +49,30 @@ client.on("warn", warning => {
 });
 
 client.on("shardError", error => {
-  console.error("[DISCORD SHARD ERROR]", error);
+  console.error("[SHARD ERROR]", error);
 });
 
 client.on("shardDisconnect", (event, shardId) => {
-  console.error("[DISCORD DISCONNECTED]", shardId, event.code);
+  console.error("[SHARD DISCONNECTED]", shardId, event.code);
 });
 
 client.on("shardReconnecting", shardId => {
-  console.log("[DISCORD RECONNECTING]", shardId);
+  console.log("[SHARD RECONNECTING]", shardId);
 });
 
 client.on("shardReady", shardId => {
-  console.log("[DISCORD GATEWAY READY]", shardId);
+  console.log("[SHARD READY]", shardId);
 });
 
-// Set up systems
-setupVerification(client);
-setupTickets(client);
+// Initialize systems
+try {
+  setupVerification(client);
+  setupTickets(client);
+  console.log("[SYSTEMS] Verification and tickets loaded.");
+} catch (error) {
+  console.error("[SYSTEMS] Failed to initialize:", error);
+  throw error;
+}
 
 // Channel settings
 const CHAT_CHANNEL_ID = "1572516274339188778";
@@ -124,7 +120,8 @@ async function askGroq(history) {
         ],
         reasoning_effort: "low",
         max_completion_tokens: 180
-      })
+      }),
+      signal: AbortSignal.timeout(30000)
     }
   );
 
@@ -140,19 +137,19 @@ async function askGroq(history) {
     "I couldn't generate a reply.";
 }
 
-// Register commands when ready
+// Register commands
 client.once("ready", async () => {
   console.log(`[DISCORD READY] Logged in as ${client.user.tag}`);
-  console.log("Redex Official is online!");
+  console.log("[DISCORD] Redex Official is online!");
 
   try {
     await client.application.commands.set(
       commands.map(command => command.toJSON())
     );
 
-    console.log("Slash commands registered successfully.");
+    console.log("[COMMANDS] Slash commands registered.");
   } catch (error) {
-    console.error("SLASH COMMAND REGISTRATION FAILED:", error);
+    console.error("[COMMANDS] Registration failed:", error);
   }
 });
 
@@ -164,16 +161,16 @@ client.on("guildMemberAdd", async member => {
     );
 
     if (!channel || !channel.isTextBased()) {
-      console.error("Welcome channel was not found.");
+      console.error("[WELCOME] Channel not found.");
       return;
     }
 
-    const welcomeEmbed = new EmbedBuilder()
+    const embed = new EmbedBuilder()
       .setColor(0xE50914)
       .setTitle("WELCOME TO REDEX OFFICIAL")
       .setDescription(
         `Yo ${member}, welcome to **${member.guild.name}**!\n\n` +
-        "We're glad to have you here. Make sure to read the server rules, " +
+        "We're glad to have you here. Read the server rules, " +
         "complete verification, and enjoy your stay!\n\n" +
         `You are member **#${member.guild.memberCount}**.`
       )
@@ -187,15 +184,15 @@ client.on("guildMemberAdd", async member => {
       .setTimestamp();
 
     if (WELCOME_BANNER_URL) {
-      welcomeEmbed.setImage(WELCOME_BANNER_URL);
+      embed.setImage(WELCOME_BANNER_URL);
     }
 
     await channel.send({
       content: `Welcome ${member}!`,
-      embeds: [welcomeEmbed]
+      embeds: [embed]
     });
   } catch (error) {
-    console.error("WELCOME MESSAGE ERROR:", error);
+    console.error("[WELCOME ERROR]", error);
   }
 });
 
@@ -207,11 +204,11 @@ client.on("guildMemberRemove", async member => {
     );
 
     if (!channel || !channel.isTextBased()) {
-      console.error("Goodbye channel was not found.");
+      console.error("[GOODBYE] Channel not found.");
       return;
     }
 
-    const goodbyeEmbed = new EmbedBuilder()
+    const embed = new EmbedBuilder()
       .setColor(0xE50914)
       .setTitle("MEMBER LEFT")
       .setDescription(
@@ -227,34 +224,24 @@ client.on("guildMemberRemove", async member => {
       .setFooter({ text: "Redex Official • Community" })
       .setTimestamp();
 
-    await channel.send({ embeds: [goodbyeEmbed] });
+    await channel.send({ embeds: [embed] });
   } catch (error) {
-    console.error("GOODBYE MESSAGE ERROR:", error);
+    console.error("[GOODBYE ERROR]", error);
   }
 });
 
-// Slash commands
+// Main slash command handler
 client.on("interactionCreate", async interaction => {
-  console.log("[INTERACTION RECEIVED]", {
-    id: interaction.id,
-    type: interaction.type,
-    command: interaction.isChatInputCommand()
-      ? interaction.commandName
-      : "Not a slash command"
-  });
-
   if (!interaction.isChatInputCommand()) return;
 
   const commandName = interaction.commandName;
   const startedAt = Date.now();
 
-  console.log(`[COMMAND START] /${commandName}`);
+  console.log(`[COMMAND RECEIVED] /${commandName}`);
 
-  if (
-    commandName === "accept" ||
-    commandName === "decline"
-  ) {
-    console.log("[VERIFICATION COMMAND] Delegated.");
+  // Verification commands are handled by verification.js.
+  if (["accept", "decline"].includes(commandName)) {
+    console.log(`[VERIFICATION] /${commandName} delegated.`);
     return;
   }
 
@@ -272,14 +259,14 @@ client.on("interactionCreate", async interaction => {
       console.error(`[COMMAND NO RESPONSE] /${commandName}`);
     }
   } catch (error) {
-    console.error(`[COMMAND FAILURE] /${commandName}`, error);
+    console.error(`[COMMAND ERROR] /${commandName}`, error);
+
+    const errorMessage = {
+      content: "Something went wrong while running that command.",
+      allowedMentions: { parse: [] }
+    };
 
     try {
-      const errorMessage = {
-        content: "Something went wrong while running that command.",
-        allowedMentions: { parse: [] }
-      };
-
       if (interaction.deferred) {
         await interaction.editReply(errorMessage);
       } else if (interaction.replied) {
@@ -294,21 +281,21 @@ client.on("interactionCreate", async interaction => {
         });
       }
     } catch (replyError) {
-      console.error("[REPLY FAILURE]", replyError);
+      console.error("[COMMAND ERROR REPLY FAILED]", replyError);
     }
   }
 });
 
 // Messages, leveling and AI
 client.on("messageCreate", async message => {
-  console.log("[MESSAGE RECEIVED]", message.channel.id);
-
   if (message.author.bot || !message.guild) return;
+
+  console.log("[MESSAGE RECEIVED]", message.channel.id);
 
   try {
     await handleMessage(message);
   } catch (error) {
-    console.error("MESSAGE HANDLER ERROR:", error);
+    console.error("[MESSAGE HANDLER ERROR]", error);
   }
 
   if (message.channel.id !== CHAT_CHANNEL_ID) return;
@@ -355,13 +342,13 @@ client.on("messageCreate", async message => {
       allowedMentions: { repliedUser: false }
     });
   } catch (error) {
-    console.error("GROQ AI ERROR:", error);
+    console.error("[GROQ AI ERROR]", error);
 
     await message.reply({
       content: "I'm having trouble responding right now. Try again in a moment.",
       allowedMentions: { repliedUser: false }
     }).catch(replyError => {
-      console.error("AI FALLBACK REPLY FAILED:", replyError);
+      console.error("[AI FALLBACK ERROR]", replyError);
     });
   }
 });
@@ -374,18 +361,18 @@ async function shutdown(signal) {
 
   shuttingDown = true;
 
-  console.log(`${signal} received. Saving leveling data...`);
+  console.log(`[SHUTDOWN] ${signal} received.`);
 
   try {
     await flushLeveling();
-    console.log("Leveling data saved successfully.");
+    console.log("[SHUTDOWN] Leveling data saved.");
   } catch (error) {
-    console.error("FAILED TO SAVE LEVELING DATA:", error);
+    console.error("[SHUTDOWN] Leveling save failed:", error);
   }
 
   client.destroy();
 
-  console.log("Redex Official has shut down.");
+  console.log("[SHUTDOWN] Redex Official stopped.");
   process.exit(0);
 }
 
@@ -395,33 +382,23 @@ process.once("SIGINT", () => shutdown("SIGINT"));
 // Start bot
 async function startBot() {
   try {
-    console.log("Loading leveling data from GitHub...");
+    console.log("[STARTUP] Loading leveling data...");
 
     await initializeLeveling();
 
-    console.log("Leveling data initialized.");
+    console.log("[STARTUP] Leveling data initialized.");
 
     if (!process.env.DISCORD_TOKEN) {
       throw new Error("DISCORD_TOKEN is missing.");
     }
 
-    console.log("[DISCORD LOGIN] Starting connection...");
-
-    const loginTimeout = setTimeout(() => {
-      console.error(
-        "[DISCORD LOGIN TIMEOUT] Discord did not finish connecting within 30 seconds."
-      );
-    }, 30000);
-
-    loginTimeout.unref();
+    console.log("[DISCORD LOGIN] Connecting...");
 
     await client.login(process.env.DISCORD_TOKEN);
 
-    clearTimeout(loginTimeout);
-
-    console.log("[DISCORD LOGIN SUCCESS] Discord login completed.");
+    console.log("[DISCORD LOGIN] Login completed.");
   } catch (error) {
-    console.error("[DISCORD LOGIN FAILED]", error);
+    console.error("[STARTUP FAILED]", error);
     process.exitCode = 1;
   }
 }
