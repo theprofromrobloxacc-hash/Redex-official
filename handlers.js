@@ -28,35 +28,11 @@ function createEmbed(title, description) {
     .setTimestamp();
 }
 
-const PRIVATE_COMMANDS = new Set([
-  "help",
-  "warnings",
-  "clear",
-  "say",
-  "announce",
-  "poll",
-  "embed",
-  "report",
-  "feedback",
-  "antispam",
-  "antiinvite",
-  "welcome",
-  "goodbye",
-  "logchannel"
-]);
-
-async function sendEmbed(interaction, title, description, ephemeral = false) {
+async function sendEmbed(interaction, title, description) {
   const embed = createEmbed(title, description);
 
-  if (interaction.deferred || interaction.replied) {
-    return interaction.editReply({
-      embeds: [embed]
-    });
-  }
-
-  return interaction.reply({
-    embeds: [embed],
-    ephemeral
+  return interaction.editReply({
+    embeds: [embed]
   });
 }
 
@@ -65,6 +41,7 @@ function validImageUrl(url) {
 
   try {
     const parsed = new URL(url);
+
     return parsed.protocol === "https:" ||
       parsed.protocol === "http:";
   } catch {
@@ -77,10 +54,6 @@ async function handleCommand(interaction) {
 
   try {
     console.log(`[HANDLER START] /${commandName}`);
-
-    await interaction.deferReply({
-      ephemeral: PRIVATE_COMMANDS.has(commandName)
-    });
 
     const user = options.getUser("user");
 
@@ -704,7 +677,13 @@ Explore the commands available to you.
       case "report": {
         const reportUser = options.getUser("user");
         const reportReason = options.getString("reason");
-        const owner = interaction.client.application.owner;
+
+        const owner = await interaction.client.application.fetch()
+          .then(application => application.owner)
+          .catch(error => {
+            console.error("[REPORT OWNER FETCH FAILED]", error);
+            return null;
+          });
 
         if (owner) {
           await owner.send(
