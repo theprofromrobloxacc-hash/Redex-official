@@ -2,7 +2,8 @@
 const {
   Client,
   GatewayIntentBits,
-  EmbedBuilder
+  EmbedBuilder,
+  MessageFlags
 } = require("discord.js");
 
 const express = require("express");
@@ -245,6 +246,37 @@ client.on("interactionCreate", async interaction => {
     return;
   }
 
+  // Acknowledge the interaction immediately.
+  try {
+    const privateCommands = new Set([
+      "help",
+      "warnings",
+      "clear",
+      "say",
+      "announce",
+      "poll",
+      "embed",
+      "report",
+      "feedback",
+      "antispam",
+      "antiinvite",
+      "welcome",
+      "goodbye",
+      "logchannel"
+    ]);
+
+    await interaction.deferReply({
+      flags: privateCommands.has(commandName)
+        ? MessageFlags.Ephemeral
+        : undefined
+    });
+
+    console.log(`[COMMAND DEFERRED] /${commandName}`);
+  } catch (error) {
+    console.error(`[COMMAND DEFER FAILED] /${commandName}`, error);
+    return;
+  }
+
   try {
     await handleCommand(interaction);
 
@@ -254,32 +286,15 @@ client.on("interactionCreate", async interaction => {
       deferred: interaction.deferred,
       duration: `${Date.now() - startedAt}ms`
     });
-
-    if (!interaction.replied && !interaction.deferred) {
-      console.error(`[COMMAND NO RESPONSE] /${commandName}`);
-    }
   } catch (error) {
     console.error(`[COMMAND ERROR] /${commandName}`, error);
 
-    const errorMessage = {
-      content: "Something went wrong while running that command.",
-      allowedMentions: { parse: [] }
-    };
-
     try {
-      if (interaction.deferred) {
-        await interaction.editReply(errorMessage);
-      } else if (interaction.replied) {
-        await interaction.followUp({
-          ...errorMessage,
-          ephemeral: true
-        });
-      } else {
-        await interaction.reply({
-          ...errorMessage,
-          ephemeral: true
-        });
-      }
+      await interaction.editReply({
+        content: "Something went wrong while running that command.",
+        embeds: [],
+        allowedMentions: { parse: [] }
+      });
     } catch (replyError) {
       console.error("[COMMAND ERROR REPLY FAILED]", replyError);
     }
