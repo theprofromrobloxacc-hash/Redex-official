@@ -413,7 +413,8 @@ async function startBot() {
 
     console.log("[DISCORD LOGIN] Login completed.");
   } catch (error) {
-    console.error("[STARTUP FAILED]", error);
+  console.error("[STARTUP FAILED]", error);
+  process.exit(1);
   }
 }
 
