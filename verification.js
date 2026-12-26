@@ -3,23 +3,27 @@ const {
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
-  ButtonStyle,
-  PermissionsBitField
+  ButtonStyle
 } = require("discord.js");
 
-// CHANNELS
-const VERIFICATION_CHANNEL_ID = "1585491362990661763";
-const RULES_CHANNEL_ID = "1547187286934949939";
-const PENDING_CHANNEL_ID = "1578983803534319758";
-const DECLINE_CHANNEL_ID = "1578983683744858142";
-const ACCEPT_CHANNEL_ID = "1578983374113218582";
+// ================================
+// REDEX OFFICIAL VERIFICATION
+// ================================
 
-// MEMBER ROLES
-const VERIFIED_ROLE_ID = "1578981294250008596";
-const UNVERIFIED_ROLE_ID = "1551572163293618308";
+const CHANNELS = {
+  verification: "1585491362990661763",
+  rules: "1547187286934949939",
+  pending: "1578983803534319758",
+  decline: "1578983683744858142",
+  accept: "1578983374113218582"
+};
 
-// STAFF ROLES
-const STAFF_ROLE_IDS = [
+const ROLES = {
+  verified: "1578981294250008596",
+  unverified: "1551572163293618308"
+};
+
+const STAFF_ROLES = [
   "1561954995589484574",
   "1576795138418802818",
   "1547885672520613898",
@@ -28,80 +32,97 @@ const STAFF_ROLE_IDS = [
 ];
 
 const VERIFY_BUTTON_ID = "redex_verify_start";
+
+// Stores pending requests while the bot is running.
 const pendingRequests = new Map();
 
-// CHECK STAFF
-function isVerificationStaff(member) {
+// ================================
+// EMBEDS
+// ================================
+
+function createEmbed(title, description) {
+  return new EmbedBuilder()
+    .setColor(0xE50914)
+    .setTitle(title)
+    .setDescription(description)
+    .setTimestamp();
+}
+
+// ================================
+// STAFF CHECK
+// ================================
+
+function isStaff(member) {
   if (!member) return false;
 
-  return STAFF_ROLE_IDS.some(roleId =>
+  return STAFF_ROLES.some(roleId =>
     member.roles.cache.has(roleId)
   );
 }
 
-// CONFIGURE UNVERIFIED CHANNEL ACCESS
+// ================================
+// CHANNEL ACCESS
+// ================================
+
 async function configureChannelAccess(guild) {
-  const unverifiedRole = await guild.roles
-    .fetch(UNVERIFIED_ROLE_ID)
-    .catch(() => null);
+  try {
+    const channels = await guild.channels.fetch();
 
-  if (!unverifiedRole) {
-    console.error("[VERIFY] Unverified role not found.");
-    return;
-  }
+    for (const channel of channels.values()) {
+      if (!channel) continue;
+      if (!channel.permissionOverwrites) continue;
 
-  const allowedChannels = [
-    RULES_CHANNEL_ID,
-    VERIFICATION_CHANNEL_ID
-  ];
-
-  console.log("[VERIFY] Configuring unverified channel access...");
-
-  const channels = await guild.channels.fetch();
-
-  for (const [id, channel] of channels) {
-    if (!channel || !channel.permissionOverwrites) continue;
-
-    try {
-      const canView = allowedChannels.includes(id);
+      const canView =
+        channel.id === CHANNELS.rules ||
+        channel.id === CHANNELS.verification;
 
       await channel.permissionOverwrites.edit(
-        unverifiedRole,
+        ROLES.unverified,
         {
           ViewChannel: canView,
           ReadMessageHistory: canView
-        },
-        {
-          reason: "Redex verification access control"
         }
-      );
-    } catch (error) {
-      console.error(
-        `[VERIFY] Could not update permissions for ${channel.name}:`,
-        error.message
-      );
+      ).catch(error => {
+        console.error(
+          `[VERIFICATION ACCESS] ${channel.name}:`,
+          error.message
+        );
+      });
     }
-  }
 
-  console.log("[VERIFY] Unverified channel access configured.");
+    console.log(
+      `[VERIFICATION] Channel access configured in ${guild.name}`
+    );
+
+  } catch (error) {
+    console.error(
+      "[VERIFICATION ACCESS ERROR]",
+      error
+    );
+  }
 }
 
-// SEND VERIFICATION PANEL
-async function createVerificationPanel(client) {
-  try {
-    const channel = await client.channels
-      .fetch(VERIFICATION_CHANNEL_ID)
-      .catch(() => null);
+// ================================
+// VERIFICATION PANEL
+// ================================
 
-    if (!channel || !channel.isTextBased()) {
-      console.error("[VERIFY] Verification channel not found.");
+async function createVerificationPanel(guild) {
+  try {
+    const channel = await guild.channels.fetch(
+      CHANNELS.verification
+    );
+
+    if (!channel) {
+      console.log("[VERIFICATION] Verification channel not found.");
       return;
     }
 
-    const messages = await channel.messages.fetch({ limit: 50 });
+    const messages = await channel.messages.fetch({
+      limit: 30
+    });
 
     const existingPanel = messages.find(message =>
-      message.author.id === client.user.id &&
+      message.author.id === guild.client.user.id &&
       message.components.some(row =>
         row.components.some(component =>
           component.customId === VERIFY_BUTTON_ID
@@ -110,332 +131,387 @@ async function createVerificationPanel(client) {
     );
 
     if (existingPanel) {
-      console.log("[VERIFY] Panel already exists.");
+      console.log("[VERIFICATION] Existing panel found.");
       return;
     }
 
-    const embed = new EmbedBuilder()
-      .setColor(0xE53935)
-      .setTitle("Redex Verification")
-      .setDescription(
-        "Welcome to Redex!\n\n" +
-        "Click the button below to submit your verification request.\n\n" +
-        "A staff member must approve your request before you can access the server."
-      )
-      .setFooter({
-        text: "Redex Official Verification System"
-      })
-      .setTimestamp();
+    const button = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(VERIFY_BUTTON_ID)
+        .setLabel("Verify")
+        .setStyle(ButtonStyle.Danger)
+    );
 
-    const button = new ButtonBuilder()
-      .setCustomId(VERIFY_BUTTON_ID)
-      .setLabel("Start Verification")
-      .setEmoji("🔐")
-      .setStyle(ButtonStyle.Danger);
-
-    const row = new ActionRowBuilder().addComponents(button);
+    const embed = createEmbed(
+      "REDEX OFFICIAL • VERIFICATION",
+      "Click the button below to begin verification.\n\n" +
+      "After submitting, your request will be sent to our staff team.\n\n" +
+      "Please wait for a staff member to review your request."
+    );
 
     await channel.send({
       embeds: [embed],
-      components: [row]
+      components: [button]
     });
 
-    console.log("[VERIFY] Panel created.");
+    console.log("[VERIFICATION] Panel created.");
+
   } catch (error) {
-    console.error("[VERIFY PANEL ERROR]", error);
+    console.error(
+      "[VERIFICATION PANEL ERROR]",
+      error
+    );
   }
 }
 
-// MEMBER JOINS
-async function handleMemberJoin(member) {
-  if (member.user.bot) return;
+// ================================
+// VERIFY BUTTON
+// ================================
 
-  try {
-    await member.roles.add(
-      UNVERIFIED_ROLE_ID,
-      "New member awaiting verification"
-    );
-
-    console.log(
-      `[VERIFY] Unverified role assigned to ${member.user.tag}`
-    );
-  } catch (error) {
-    console.error("[VERIFY JOIN ERROR]", error);
-  }
-}
-
-// START VERIFICATION
 async function handleVerifyButton(interaction) {
-  await interaction.deferReply({ ephemeral: true });
+  const member = interaction.member;
+  const guild = interaction.guild;
+
+  if (!guild || !member) return;
+
+  if (member.roles.cache.has(ROLES.verified)) {
+    return interaction.reply({
+      content: "You are already verified!",
+      ephemeral: true
+    });
+  }
+
+  if (pendingRequests.has(member.id)) {
+    return interaction.reply({
+      content: "Your verification request is already pending.",
+      ephemeral: true
+    });
+  }
 
   try {
-    const member = await interaction.guild.members.fetch(
-      interaction.user.id
+    const pendingChannel = await guild.channels.fetch(
+      CHANNELS.pending
     );
 
-    if (member.roles.cache.has(VERIFIED_ROLE_ID)) {
-      return interaction.editReply({
-        content: "You are already verified!"
+    if (!pendingChannel) {
+      return interaction.reply({
+        content: "The pending verification channel could not be found.",
+        ephemeral: true
       });
     }
 
-    if (!member.roles.cache.has(UNVERIFIED_ROLE_ID)) {
-      return interaction.editReply({
-        content: "Your Unverified role is missing. Please contact staff."
-      });
-    }
+    const submittedAt = Math.floor(Date.now() / 1000);
 
-    if (pendingRequests.has(member.id)) {
-      return interaction.editReply({
-        content: "Your verification request is already pending."
-      });
-    }
+    const embed = createEmbed(
+      "NEW VERIFICATION REQUEST",
+      [
+        `**Member:** <@${member.id}>`,
+        `**Username:** ${member.user.tag}`,
+        `**User ID:** ${member.id}`,
+        "",
+        `**Submitted:** <t:${submittedAt}:F>`,
+        `**Waiting time:** <t:${submittedAt}:R>`,
+        "",
+        "Status: Awaiting staff review."
+      ].join("\n")
+    );
 
-    const pendingChannel = await interaction.guild.channels
-      .fetch(PENDING_CHANNEL_ID)
-      .catch(() => null);
-
-    if (!pendingChannel || !pendingChannel.isTextBased()) {
-      return interaction.editReply({
-        content: "The pending channel could not be found. Contact staff."
-      });
-    }
-
-    const submittedAt = Date.now();
-
-    const staffPings = STAFF_ROLE_IDS
-      .map(roleId => `<@&${roleId}>`)
-      .join(" ");
-
-    const embed = new EmbedBuilder()
-      .setColor(0xF1C40F)
-      .setTitle("Verification Pending")
-      .setDescription(
-        `**Member:** ${member.user}\n` +
-        `**Username:** ${member.user.tag}\n` +
-        `**User ID:** ${member.id}\n` +
-        "**Status:** Awaiting staff response\n" +
-        `**Submitted:** <t:${Math.floor(submittedAt / 1000)}:F>`
-      )
-      .setFooter({
-        text: "Redex Verification System"
-      })
-      .setTimestamp();
-
-    await pendingChannel.send({
-      content: staffPings,
+    const pendingMessage = await pendingChannel.send({
+      content: `<@${member.id}>`,
       embeds: [embed],
       allowedMentions: {
-        roles: STAFF_ROLE_IDS
+        users: [member.id]
       }
     });
 
     pendingRequests.set(member.id, {
       username: member.user.tag,
-      submittedAt
+      submittedAt,
+      messageId: pendingMessage.id
     });
 
-    return interaction.editReply({
-      content: "Your verification request has been submitted! Please wait for staff."
+    await interaction.reply({
+      content: "Your verification request has been submitted. Please wait for staff.",
+      ephemeral: true
     });
+
+    console.log(
+      `[VERIFICATION] ${member.user.tag} submitted a request.`
+    );
+
   } catch (error) {
-    console.error("[VERIFY BUTTON ERROR]", error);
+    console.error(
+      "[VERIFY BUTTON ERROR]",
+      error
+    );
 
-    return interaction.editReply({
-      content: "Something went wrong submitting your request."
-    }).catch(() => null);
+    if (!interaction.replied && !interaction.deferred) {
+      await interaction.reply({
+        content: "Something went wrong while submitting your request.",
+        ephemeral: true
+      }).catch(() => {});
+    }
   }
 }
 
+// ================================
 // ACCEPT VERIFICATION
+// ================================
+
 async function acceptVerification(interaction) {
-  await interaction.deferReply({ ephemeral: true });
+  if (!interaction.guild) return;
+
+  if (!isStaff(interaction.member)) {
+    return interaction.reply({
+      content: "You do not have permission to approve verification.",
+      ephemeral: true
+    });
+  }
+
+  const targetUser = interaction.options.getUser("user");
+
+  if (!targetUser) {
+    return interaction.reply({
+      content: "Please select a member.",
+      ephemeral: true
+    });
+  }
+
+  await interaction.deferReply({
+    ephemeral: true
+  });
 
   try {
-    if (!isVerificationStaff(interaction.member)) {
-      return interaction.editReply({
-        content: "You do not have permission to approve verifications."
+    const guild = interaction.guild;
+
+    const member = await guild.members.fetch(
+      targetUser.id
+    );
+
+    await member.roles.add(ROLES.verified);
+    await member.roles.remove(ROLES.unverified);
+
+    const acceptChannel = await guild.channels.fetch(
+      CHANNELS.accept
+    );
+
+    if (acceptChannel) {
+      const embed = createEmbed(
+        "VERIFICATION APPROVED",
+        [
+          `**Member:** <@${targetUser.id}>`,
+          `**Username:** ${targetUser.tag}`,
+          `**Approved by:** ${interaction.user.tag}`,
+          "",
+          "The member has successfully been verified."
+        ].join("\n")
+      );
+
+      await acceptChannel.send({
+        content: `<@${targetUser.id}>`,
+        embeds: [embed],
+        allowedMentions: {
+          users: [targetUser.id]
+        }
       });
     }
 
-    const user = interaction.options.getUser("user");
-
-    if (user.bot) {
-      return interaction.editReply({
-        content: "Bots cannot be verified."
-      });
-    }
-
-    const member = await interaction.guild.members
-      .fetch(user.id)
-      .catch(() => null);
-
-    if (!member) {
-      return interaction.editReply({
-        content: "That member is not in this server."
-      });
-    }
-
-    if (member.roles.cache.has(VERIFIED_ROLE_ID)) {
-      return interaction.editReply({
-        content: "That member is already verified."
-      });
-    }
-
-    await member.roles.add(VERIFIED_ROLE_ID);
-    await member.roles.remove(UNVERIFIED_ROLE_ID);
-
-    pendingRequests.delete(member.id);
-
-    const channel = await interaction.guild.channels
-      .fetch(ACCEPT_CHANNEL_ID)
-      .catch(() => null);
-
-    if (channel && channel.isTextBased()) {
-      const embed = new EmbedBuilder()
-        .setColor(0x2ECC71)
-        .setTitle("Verification Accepted")
-        .setDescription(
-          `**Member:** ${member.user}\n` +
-          `**Approved by:** ${interaction.user}\n` +
-          "**Status:** Verified"
+    // Notify the approved member.
+    await targetUser.send({
+      embeds: [
+        createEmbed(
+          "VERIFICATION APPROVED",
+          "Your verification has been approved!\n\nWelcome to **Redex Official**. You now have access to the server."
         )
-        .setTimestamp();
-
-      await channel.send({ embeds: [embed] });
-    }
-
-    await member.send(
-      "Your Redex verification has been accepted! Welcome to the server."
-    ).catch(() => null);
-
-    return interaction.editReply({
-      content: `Successfully verified ${member.user}.`
+      ]
+    }).catch(() => {
+      console.log(
+        `[VERIFICATION] Could not DM ${targetUser.tag}.`
+      );
     });
-  } catch (error) {
-    console.error("[VERIFY APPROVAL ERROR]", error);
 
-    return interaction.editReply({
-      content: "I couldn't update the member's roles. Check my Manage Roles permission and role hierarchy."
-    }).catch(() => null);
+    pendingRequests.delete(targetUser.id);
+
+    await interaction.editReply({
+      content: `Successfully approved <@${targetUser.id}>.`
+    });
+
+    console.log(
+      `[VERIFICATION] ${targetUser.tag} was approved by ${interaction.user.tag}.`
+    );
+
+  } catch (error) {
+    console.error(
+      "[ACCEPT VERIFICATION ERROR]",
+      error
+    );
+
+    await interaction.editReply({
+      content: "Could not approve this member. Check the bot's role permissions."
+    }).catch(() => {});
   }
 }
 
+// ================================
 // DECLINE VERIFICATION
+// ================================
+
 async function declineVerification(interaction) {
-  await interaction.deferReply({ ephemeral: true });
+  if (!interaction.guild) return;
+
+  if (!isStaff(interaction.member)) {
+    return interaction.reply({
+      content: "You do not have permission to decline verification.",
+      ephemeral: true
+    });
+  }
+
+  const targetUser = interaction.options.getUser("user");
+
+  if (!targetUser) {
+    return interaction.reply({
+      content: "Please select a member.",
+      ephemeral: true
+    });
+  }
+
+  await interaction.deferReply({
+    ephemeral: true
+  });
 
   try {
-    if (!isVerificationStaff(interaction.member)) {
-      return interaction.editReply({
-        content: "You do not have permission to decline verifications."
-      });
-    }
+    const guild = interaction.guild;
 
-    const user = interaction.options.getUser("user");
-
-    if (user.bot) {
-      return interaction.editReply({
-        content: "Bots cannot submit verification requests."
-      });
-    }
-
-    const member = await interaction.guild.members
-      .fetch(user.id)
-      .catch(() => null);
-
-    if (!member) {
-      return interaction.editReply({
-        content: "That member is not in this server."
-      });
-    }
-
-    if (member.roles.cache.has(VERIFIED_ROLE_ID)) {
-      return interaction.editReply({
-        content: "That member is already verified."
-      });
-    }
-
-    pendingRequests.delete(member.id);
-
-    const channel = await interaction.guild.channels
-      .fetch(DECLINE_CHANNEL_ID)
-      .catch(() => null);
-
-    if (channel && channel.isTextBased()) {
-      const embed = new EmbedBuilder()
-        .setColor(0xE74C3C)
-        .setTitle("Verification Declined")
-        .setDescription(
-          `**Member:** ${member.user}\n` +
-          `**Declined by:** ${interaction.user}\n` +
-          "**Status:** Remains unverified"
-        )
-        .setTimestamp();
-
-      await channel.send({ embeds: [embed] });
-    }
-
-    await member.send(
-      "Your Redex verification request was declined. Please contact staff if you need assistance."
+    const member = await guild.members.fetch(
+      targetUser.id
     ).catch(() => null);
 
-    return interaction.editReply({
-      content: `Declined the verification request for ${member.user}.`
-    });
-  } catch (error) {
-    console.error("[VERIFY DECLINE ERROR]", error);
+    const declineChannel = await guild.channels.fetch(
+      CHANNELS.decline
+    );
 
-    return interaction.editReply({
-      content: "Something went wrong while declining this verification."
-    }).catch(() => null);
+    if (declineChannel) {
+      const embed = createEmbed(
+        "VERIFICATION DECLINED",
+        [
+          `**Member:** <@${targetUser.id}>`,
+          `**Username:** ${targetUser.tag}`,
+          `**Declined by:** ${interaction.user.tag}`,
+          "",
+          "This member's verification request was declined."
+        ].join("\n")
+      );
+
+      // Ping the member who was declined.
+      await declineChannel.send({
+        content: `<@${targetUser.id}>`,
+        embeds: [embed],
+        allowedMentions: {
+          users: [targetUser.id]
+        }
+      });
+    }
+
+    // Notify the declined member.
+    await targetUser.send({
+      embeds: [
+        createEmbed(
+          "VERIFICATION DECLINED",
+          "Unfortunately, your verification request was declined by our staff team.\n\nYou still need to complete verification to access the server."
+        )
+      ]
+    }).catch(() => {
+      console.log(
+        `[VERIFICATION] Could not DM ${targetUser.tag}.`
+      );
+    });
+
+    pendingRequests.delete(targetUser.id);
+
+    await interaction.editReply({
+      content: `Declined the verification request for <@${targetUser.id}>.`
+    });
+
+    console.log(
+      `[VERIFICATION] ${targetUser.tag} was declined by ${interaction.user.tag}.`
+    );
+
+  } catch (error) {
+    console.error(
+      "[DECLINE VERIFICATION ERROR]",
+      error
+    );
+
+    await interaction.editReply({
+      content: "Something went wrong while declining this member."
+    }).catch(() => {});
   }
 }
 
-// INITIALIZE VERIFICATION
+// ================================
+// MAIN SETUP
+// ================================
+
 function setupVerification(client) {
+
+  // Configure channels and create the panel.
   client.once("ready", async () => {
-    const guild = client.guilds.cache.first();
-
-    if (!guild) {
-      console.error("[VERIFY] Server not found.");
-      return;
+    for (const guild of client.guilds.cache.values()) {
+      await configureChannelAccess(guild);
+      await createVerificationPanel(guild);
     }
-
-    await configureChannelAccess(guild);
-    await createVerificationPanel(client);
   });
 
-  client.on("guildMemberAdd", handleMemberJoin);
+  // Give new members the Unverified role.
+  client.on("guildMemberAdd", async member => {
+    try {
+      await member.roles.add(ROLES.unverified);
 
+      console.log(
+        `[VERIFICATION] Added Unverified role to ${member.user.tag}.`
+      );
+
+    } catch (error) {
+      console.error(
+        "[UNVERIFIED ROLE ERROR]",
+        error
+      );
+    }
+  });
+
+  // Apply restrictions to newly created channels.
   client.on("channelCreate", async channel => {
-    if (!channel.guild) return;
+    try {
+      if (!channel.guild || !channel.permissionOverwrites) return;
 
-    const role = await channel.guild.roles
-      .fetch(UNVERIFIED_ROLE_ID)
-      .catch(() => null);
+      const canView =
+        channel.id === CHANNELS.rules ||
+        channel.id === CHANNELS.verification;
 
-    if (!role) return;
+      await channel.permissionOverwrites.edit(
+        ROLES.unverified,
+        {
+          ViewChannel: canView,
+          ReadMessageHistory: canView
+        }
+      );
 
-    const canView = [
-      RULES_CHANNEL_ID,
-      VERIFICATION_CHANNEL_ID
-    ].includes(channel.id);
-
-    await channel.permissionOverwrites.edit(role, {
-      ViewChannel: canView,
-      ReadMessageHistory: canView
-    }).catch(error => {
-      console.error("[VERIFY CHANNEL CREATE ERROR]", error);
-    });
+    } catch (error) {
+      console.error(
+        "[NEW CHANNEL ACCESS ERROR]",
+        error
+      );
+    }
   });
 
+  // Handle buttons and verification commands.
   client.on("interactionCreate", async interaction => {
     try {
       if (interaction.isButton()) {
         if (interaction.customId === VERIFY_BUTTON_ID) {
-          return await handleVerifyButton(interaction);
+          await handleVerifyButton(interaction);
         }
+
         return;
       }
 
@@ -445,34 +521,34 @@ function setupVerification(client) {
         interaction.commandName === "accept" &&
         interaction.options.getSubcommand() === "verification"
       ) {
-        return await acceptVerification(interaction);
+        await acceptVerification(interaction);
+        return;
       }
 
       if (
         interaction.commandName === "decline" &&
         interaction.options.getSubcommand() === "verification"
       ) {
-        return await declineVerification(interaction);
+        await declineVerification(interaction);
+        return;
       }
-    } catch (error) {
-      console.error("[VERIFICATION SYSTEM ERROR]", error);
 
-      if (interaction.isRepliable()) {
-        if (interaction.deferred) {
-          await interaction.editReply({
-            content: "Something went wrong with verification."
-          }).catch(() => null);
-        } else if (!interaction.replied) {
-          await interaction.reply({
-            content: "Something went wrong with verification.",
-            ephemeral: true
-          }).catch(() => null);
-        }
+    } catch (error) {
+      console.error(
+        "[VERIFICATION INTERACTION ERROR]",
+        error
+      );
+
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply({
+          content: "An error occurred while processing verification.",
+          ephemeral: true
+        }).catch(() => {});
       }
     }
   });
 
-  console.log("[VERIFY] Redex verification system loaded.");
+  console.log("[VERIFICATION] System loaded.");
 }
 
 module.exports = setupVerification;
