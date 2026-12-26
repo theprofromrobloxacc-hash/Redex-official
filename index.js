@@ -11,6 +11,7 @@ const { handleCommand, handleMessage } = require("./handlers");
 const commands = require("./commands");
 const setupTickets = require("./tickets");
 const setupVerification = require("./verification");
+const setupStats = require("./stats");
 
 const {
   initializeLeveling,
@@ -36,7 +37,8 @@ const client = new Client({
     GatewayIntentBits.Guilds,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
-    GatewayIntentBits.GuildMembers
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildPresences
   ]
 });
 
@@ -69,7 +71,11 @@ client.on("shardReady", shardId => {
 try {
   setupVerification(client);
   setupTickets(client);
-  console.log("[SYSTEMS] Verification and tickets loaded.");
+  setupStats(client);
+
+  console.log(
+    "[SYSTEMS] Verification, tickets and stats loaded."
+  );
 } catch (error) {
   console.error("[SYSTEMS] Failed to initialize:", error);
   throw error;
