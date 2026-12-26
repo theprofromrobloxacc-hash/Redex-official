@@ -20,7 +20,7 @@ const CHANNELS = {
 
 const ROLES = {
   verified: "1578981294250008596",
-  unverified: "1551572163293618308"
+  unverified: "1586195481766273099"
 };
 
 const STAFF_ROLES = [
