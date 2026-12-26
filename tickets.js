@@ -11,18 +11,34 @@ const {
   EmbedBuilder
 } = require("discord.js");
 
-const CHANNELS = {
+// Original Redex channels
+const ORIGINAL_CHANNELS = {
   normal: "1547255433595584542",
   sos: "1562112563053854780"
 };
 
-const ROLES = {
-  staff: "1547885672520613898",
-  admin: "1561954995589484574",
-  owner: "1562050133225644082"
-};
+// Redex Moderator SOS channel
+const MODERATOR_SOS_CHANNEL = "1586211724133007411";
 
-const ROLE_IDS = Object.values(ROLES);
+// Original Redex staff roles
+const ORIGINAL_ROLES = [
+  "1547885672520613898",
+  "1561954995589484574",
+  "1562050133225644082"
+];
+
+// Redex Moderator staff roles
+const MODERATOR_ROLES = [
+  "1586207265705427004", // Owner
+  "1586207964912427060", // Moderator
+  "1586212520727806063", // Support Team
+  "1586211890537701458"  // Helper
+];
+
+function getStaffRoles(guild) {
+  return [...ORIGINAL_ROLES, ...MODERATOR_ROLES]
+    .filter(id => guild.roles.cache.has(id));
+}
 
 function createPanel(type) {
   const isSOS = type === "sos";
@@ -52,32 +68,36 @@ function createPanel(type) {
   };
 }
 
-async function deployPanel(client, type) {
-  const channel = await client.channels.fetch(CHANNELS[type]);
+async function deployPanel(client, channelId, type) {
+  try {
+    const channel = await client.channels.fetch(channelId);
 
-  if (!channel || !channel.isTextBased()) {
-    console.error(`[TICKETS] ${type} panel channel not found.`);
-    return;
-  }
+    if (!channel || !channel.isTextBased()) {
+      console.error(`[TICKETS] ${type} channel not found: ${channelId}`);
+      return;
+    }
 
-  const messages = await channel.messages.fetch({ limit: 50 });
+    const messages = await channel.messages.fetch({ limit: 50 });
 
-  const alreadyExists = messages.some(message =>
-    message.author.id === client.user.id &&
-    message.components.some(row =>
-      row.components.some(component =>
-        component.customId === `ticket_create_${type}`
+    const alreadyExists = messages.some(message =>
+      message.author.id === client.user.id &&
+      message.components.some(row =>
+        row.components.some(component =>
+          component.customId === `ticket_create_${type}`
+        )
       )
-    )
-  );
+    );
 
-  if (alreadyExists) {
-    console.log(`[TICKETS] ${type} panel already exists.`);
-    return;
+    if (alreadyExists) {
+      console.log(`[TICKETS] ${type} panel already exists in ${channelId}.`);
+      return;
+    }
+
+    await channel.send(createPanel(type));
+    console.log(`[TICKETS] ${type} panel created in ${channelId}.`);
+  } catch (error) {
+    console.error(`[TICKETS] Panel deployment failed in ${channelId}:`, error);
   }
-
-  await channel.send(createPanel(type));
-  console.log(`[TICKETS] ${type} panel created.`);
 }
 
 async function createTicket(interaction, type, title, response) {
@@ -87,7 +107,10 @@ async function createTicket(interaction, type, title, response) {
     throw new Error("Tickets can only be created inside a server.");
   }
 
+  await guild.roles.fetch();
+
   const isSOS = type === "sos";
+  const staffRoles = getStaffRoles(guild);
 
   const safeTitle = title
     .toLowerCase()
@@ -122,7 +145,7 @@ async function createTicket(interaction, type, title, response) {
         PermissionFlagsBits.ManageMessages
       ]
     },
-    ...ROLE_IDS.map(roleId => ({
+    ...staffRoles.map(roleId => ({
       id: roleId,
       allow: [
         PermissionFlagsBits.ViewChannel,
@@ -132,7 +155,6 @@ async function createTicket(interaction, type, title, response) {
     }))
   ];
 
-  // Create the channel first.
   const ticketChannel = await guild.channels.create({
     name: channelName,
     type: ChannelType.GuildText,
@@ -142,9 +164,10 @@ async function createTicket(interaction, type, title, response) {
 
   console.log(`[TICKETS] Channel created: ${ticketChannel.id}`);
 
-  // The ticket exists now. Never report creation failure after this point.
   try {
-    const staffMentions = ROLE_IDS.map(id => `<@&${id}>`).join(" ");
+    const staffMentions = staffRoles
+      .map(id => `<@&${id}>`)
+      .join(" ");
 
     const embed = new EmbedBuilder()
       .setColor(isSOS ? 0xFF3333 : 0xE50914)
@@ -171,23 +194,19 @@ async function createTicket(interaction, type, title, response) {
       ],
       allowedMentions: {
         users: [interaction.user.id],
-        roles: ROLE_IDS
+        roles: staffRoles
       }
     });
   } catch (error) {
-    console.error(
-      "[TICKETS] Channel exists, but ticket message failed:",
-      error
-    );
+    console.error("[TICKETS] Ticket message failed:", error);
   }
 
-  // Use editReply because the modal was already deferred.
   await interaction.editReply({
     content: `Your ticket has been created: ${ticketChannel}`
   });
 
   console.log(
-    `[TICKETS] ${type} ticket created by ${interaction.user.tag}`
+    `[TICKETS] ${type} ticket created by ${interaction.user.tag} in ${guild.name}`
   );
 }
 
@@ -246,8 +265,12 @@ async function handleTicketInteraction(interaction) {
       const ownerMatch = topic.match(/Ticket owner: (\d+)/);
       const ownerId = ownerMatch?.[1];
 
+      await interaction.guild.roles.fetch();
+
+      const staffRoles = getStaffRoles(interaction.guild);
       const memberRoles = interaction.member?.roles;
-      const isStaff = ROLE_IDS.some(roleId =>
+
+      const isStaff = staffRoles.some(roleId =>
         Array.isArray(memberRoles)
           ? memberRoles.includes(roleId)
           : memberRoles?.cache?.has(roleId)
@@ -298,18 +321,14 @@ async function handleTicketInteraction(interaction) {
 
     try {
       await interaction.deferReply({ ephemeral: true });
-
       await createTicket(interaction, type, title, response);
     } catch (error) {
       console.error("[TICKETS] Ticket creation failed:", error);
 
-      // Only show failure when channel creation itself failed.
       if (interaction.deferred && !interaction.replied) {
         await interaction.editReply({
           content: "Sorry, I couldn't create your ticket. Please contact staff."
-        }).catch(replyError => {
-          console.error("[TICKETS] Failure reply failed:", replyError);
-        });
+        }).catch(console.error);
       }
     }
   }
@@ -332,12 +351,16 @@ function setupTickets(client) {
   });
 
   client.once("ready", async () => {
-    try {
-      await deployPanel(client, "normal");
-      await deployPanel(client, "sos");
-    } catch (error) {
-      console.error("[TICKETS] Panel setup failed:", error);
-    }
+    console.log("[TICKETS] Deploying ticket panels...");
+
+    // Original Redex: normal + SOS
+    await deployPanel(client, ORIGINAL_CHANNELS.normal, "normal");
+    await deployPanel(client, ORIGINAL_CHANNELS.sos, "sos");
+
+    // Redex Moderator: SOS only
+    await deployPanel(client, MODERATOR_SOS_CHANNEL, "sos");
+
+    console.log("[TICKETS] Panel deployment finished.");
   });
 }
 
