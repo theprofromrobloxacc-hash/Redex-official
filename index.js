@@ -81,11 +81,20 @@ try {
   throw error;
 }
 
-// Channel settings
-const CHAT_CHANNEL_ID = "1572516274339188778";
-const WELCOME_CHANNEL_ID = "1550474487647244726";
-const GOODBYE_CHANNEL_ID = "1551573742268719215";
+// Server channel settings
+const SERVER_CHANNELS = {
+  "Redex Official": {
+    welcome: "1550474487647244726",
+    goodbye: "1551573742268719215"
+  },
 
+  "Redex Moderator": {
+    welcome: "1586217157715566795",
+    goodbye: "1586217205274640454"
+  }
+};
+
+const CHAT_CHANNEL_ID = "1572516274339188778";
 const WELCOME_BANNER_URL = "";
 
 // AI settings
@@ -163,12 +172,23 @@ client.once("ready", async () => {
 // Welcome messages
 client.on("guildMemberAdd", async member => {
   try {
+    const settings = SERVER_CHANNELS[member.guild.name];
+
+    if (!settings) {
+      console.log(
+        `[WELCOME] No welcome settings for ${member.guild.name}`
+      );
+      return;
+    }
+
     const channel = await member.guild.channels.fetch(
-      WELCOME_CHANNEL_ID
+      settings.welcome
     );
 
     if (!channel || !channel.isTextBased()) {
-      console.error("[WELCOME] Channel not found.");
+      console.error(
+        `[WELCOME] Channel not found in ${member.guild.name}`
+      );
       return;
     }
 
@@ -198,6 +218,10 @@ client.on("guildMemberAdd", async member => {
       content: `Welcome ${member}!`,
       embeds: [embed]
     });
+
+    console.log(
+      `[WELCOME] Sent welcome message in ${member.guild.name}`
+    );
   } catch (error) {
     console.error("[WELCOME ERROR]", error);
   }
@@ -206,12 +230,23 @@ client.on("guildMemberAdd", async member => {
 // Goodbye messages
 client.on("guildMemberRemove", async member => {
   try {
+    const settings = SERVER_CHANNELS[member.guild.name];
+
+    if (!settings) {
+      console.log(
+        `[GOODBYE] No goodbye settings for ${member.guild.name}`
+      );
+      return;
+    }
+
     const channel = await member.guild.channels.fetch(
-      GOODBYE_CHANNEL_ID
+      settings.goodbye
     );
 
     if (!channel || !channel.isTextBased()) {
-      console.error("[GOODBYE] Channel not found.");
+      console.error(
+        `[GOODBYE] Channel not found in ${member.guild.name}`
+      );
       return;
     }
 
@@ -232,6 +267,10 @@ client.on("guildMemberRemove", async member => {
       .setTimestamp();
 
     await channel.send({ embeds: [embed] });
+
+    console.log(
+      `[GOODBYE] Sent goodbye message in ${member.guild.name}`
+    );
   } catch (error) {
     console.error("[GOODBYE ERROR]", error);
   }
